@@ -6,9 +6,10 @@ The firm's own web application for running the CA office: clients, compliance du
 | Phase | Scope | Status |
 |---|---|---|
 | **1 – Masters** | Client master (GSTINs, contacts, DSCs), staff master with roles, service catalogue with due-date rules, compliance calendar, due-date extensions, Excel import/export, audit trail | Done |
-| **1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | **This release** |
-| **2 – Work engine** | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | **This release** |
-| 3 – Messages & control | Email (Gmail first; Outlook possible) and WhatsApp messages / templates to clients; SMS to staff only (after DLT); CEO daily / monthly report; test mode | Next |
+| 1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | Done |
+| 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
+| **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | **This release** |
+| 3.5 – Later in 3 | Reading client replies from the mailbox (IMAP), WhatsApp Business API, SMS to staff (after DLT) | Next |
 | 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
 | 5 – Integration | MyTask history import, Tally export | |
 
@@ -18,8 +19,26 @@ The firm's own web application for running the CA office: clients, compliance du
   later be moved to a hosted web app (HTTPS required) without changing the program.
 * **Clients get email and WhatsApp only — never SMS** (SMS is too easily spoofed). SMS is reserved for staff updates
   and stays off until DLT registration (TRAI TCCCPR, 2018) is decided.
-* Until Phase 3 sets up sending, **nothing goes to a client automatically**: reminders wait in the *Outbox*, where
-  staff can open them in WhatsApp / the mail program, send by hand and mark them sent.
+* **Nothing goes to a client automatically until a Partner switches email on** in *Mail settings* — and even then
+  **test mode** (on by default) sends every email to the office test address first. WhatsApp stays
+  **click-to-send**: the Outbox opens the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 3 adds
+
+1. **Email engine** (*Setup → Mail settings*, Partner only). Gmail or Outlook / Microsoft 365. The **password is never
+   stored in the database**: put it in `config.env` as `OFFICE_SMTP_PASSWORD=...` and run `windows\restart.bat`.
+   * Gmail: use a dedicated office ID, turn on 2-Step Verification, create an **App Password** and use that.
+   * Outlook / Microsoft 365: the mailbox needs *Authenticated SMTP* enabled by the admin.
+2. **Safety rules on every send:** test mode (real recipient shown in the subject), sending hours (default 9–19),
+   daily limit (default 300), reminders re-checked just before sending (cancelled if data has arrived or the task
+   moved on), two retries then *Failed* with the error, *Try again* in the Outbox.
+3. **Message templates** (*Office control → Message templates*): office wording for reminders, overdue reminders,
+   acknowledgements and escalations, for email and WhatsApp, with `{client_name}`-style placeholders, a preview and
+   *Reset to standard wording*. Unknown placeholders are refused.
+4. **Send reminder now** on a task waiting for client data.
+5. **Reports** (Partner / Manager): *Daily* — completed, overdue, waiting, time logged, missing timesheets, messages;
+   emailed to the Partners each evening (set hour) once email is on. *Monthly* — by area and by staff, on-time %,
+   time and billable time, open work; download as Excel or print.
 
 ## What Phase 2 does
 
@@ -94,9 +113,10 @@ PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve ov
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-57 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+69 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
 lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
-review / ARN / standard time, time approval lock, and that every page opens for the right roles.
+review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
+stale reminders), templates, reports, and that every page opens for the right roles.
 
 ## Layout
 
@@ -107,6 +127,8 @@ apps/accounts/     staff (roles, skills, level, leave, lock-out)
 apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Excel/CSV import
 apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
 apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
+apps/comms/        mail settings, message templates (render.py), email engine (sender.py)
+apps/reports/      daily and monthly office reports (daily.py)
 serve.py           office-PC server (waitress + automation thread)
 windows/           install / start / stop / autostart / firewall scripts
 tests/             automated tests

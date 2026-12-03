@@ -38,3 +38,10 @@
 .rs-qr svg { width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 6px; }
 .rs-stage { display: flex; flex-direction: column; padding: .8rem 1rem; border-radius: 12px; color: var(--rs-ink); height: 100%; }
 .rs-stage:hover { outline: 2px solid var(--rs-border-2); }
+
+/* Printing reports */
+@media print {
+  .rs-sidebar, .rs-topbar, .rs-noprint, .rs-toasts, .rs-help { display: none !important; }
+  .rs-main, .rs-content { margin: 0 !important; padding: 0 !important; }
+  .rs-card { box-shadow: none !important; break-inside: avoid; }
+}

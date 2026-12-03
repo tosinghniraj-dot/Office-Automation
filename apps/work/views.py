@@ -176,6 +176,11 @@ def task_action(request, pk):
             minutes = int(p.get("minutes") or 0)
             workflow.add_time(task, user, minutes, p.get("note", ""))
             msg = "Extra time logged."
+        elif action == "remind":
+            if not workflow.can_work_on(user, task):
+                raise workflow.WorkflowError("You are not working on this task.")
+            n = workflow.remind_now(task, user)
+            msg = f"Reminder prepared ({n} message(s)) — see the Outbox." if n else "The client has no email or mobile on record."
         elif action == "notes":
             if not workflow.can_work_on(user, task):
                 raise workflow.WorkflowError("You are not working on this task.")
@@ -398,6 +403,10 @@ def outbox_action(request, pk):
         m.cancel_reason = f"Sent by hand by {request.user}"[:120]
         m.save(update_fields=["status", "sent_at", "cancel_reason"])
         messages.success(request, "Marked as sent.")
+    elif action == "retry" and m.status == OutgoingMessage.Status.FAILED:
+        m.status, m.attempts, m.send_after = OutgoingMessage.Status.QUEUED, 0, timezone.now()
+        m.save(update_fields=["status", "attempts", "send_after"])
+        messages.success(request, "Queued again; it goes with the next automation run (within a minute).")
     elif action == "cancel" and m.status in (OutgoingMessage.Status.HELD, OutgoingMessage.Status.QUEUED):
         m.status, m.cancel_reason = OutgoingMessage.Status.CANCELLED, f"Cancelled by {request.user}"[:120]
         m.save(update_fields=["status", "cancel_reason"])

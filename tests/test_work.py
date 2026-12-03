@@ -85,7 +85,7 @@ class AutomationTests(EngineBase):
         self.c.reminders_enabled = False
         self.c.save()
         self.run_engine()
-        self.assertFalse(OutgoingMessage.objects.exists())
+        self.assertFalse(OutgoingMessage.objects.filter(client=self.c).exists())
 
     def test_overdue_and_escalation(self):
         self.run_engine()

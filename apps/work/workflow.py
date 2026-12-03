@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.audit import log
-from apps.core.models import ActivityLog, FirmProfile
+from apps.core.models import ActivityLog
 from apps.work.allocation import allocate
 from apps.work.models import InOutEntry, OutgoingMessage, Stage, Task, TaskEvent, TimeEntry
 from apps.work.timefmt import hm
@@ -151,23 +151,18 @@ def add_time(task, user, minutes, description="", kind=TimeEntry.Kind.EXTRA):
 # ── In-Out register: the trigger ─────────────────────────────────────────────
 
 def _ack_message(entry, tasks):
-    firm = FirmProfile.get()
+    from apps.comms.render import firm_context, queue_message
+
     client = entry.client
-    work = "\n".join(f"  • {t.service.name} – {t.period_label}" for t in tasks) or "  • (for our records)"
-    body = (
-        f"Dear {client.name},\n\nWe acknowledge receipt of: {entry.document_type}"
-        f"{' – ' + entry.description if entry.description else ''} "
-        f"(received {timezone.localtime(entry.at):%d-%m-%Y %H:%M}, by {entry.get_mode_display()}).\n\n"
-        f"This will be used for:\n{work}\n\nThank you.\n\nRegards,\n{firm.name}\n{firm.description}"
-    )
-    subject = f"Received: {entry.document_type} – {client.name}"
+    ctx = {
+        **firm_context(), "client_name": client.name, "file_no": client.file_no,
+        "document": f"{entry.document_type}{' – ' + entry.description if entry.description else ''}",
+        "received_on": f"{timezone.localtime(entry.at):%d-%m-%Y %H:%M} ({entry.get_mode_display()})",
+        "work_list": "\n".join(f"  • {t.service.name} – {t.period_label}" for t in tasks) or "  • our records",
+    }
     for channel, to in ((OutgoingMessage.Channel.EMAIL, client.email), (OutgoingMessage.Channel.WHATSAPP, client.mobile)):
         if to:
-            OutgoingMessage.objects.get_or_create(
-                dedupe_key=f"ack:{entry.pk}:{channel}",
-                defaults=dict(channel=channel, kind=OutgoingMessage.Kind.ACK, client=client, to=to,
-                              subject=subject, body=body),
-            )
+            queue_message(f"ack:{entry.pk}:{channel}", OutgoingMessage.Kind.ACK, channel, to, ctx, client=client)
 
 
 @transaction.atomic
@@ -203,3 +198,20 @@ def process_inout(entry: InOutEntry, user):
     entry.save(update_fields=["result"])
     log(user, ActivityLog.Action.CREATE, entry, note=entry.result.splitlines()[0][:255])
     return moved
+
+
+def remind_now(task, user):
+    """A reminder asked for by a person (task page). Uses the same templates; not limited to reminder days."""
+    from apps.comms.render import queue_message, task_context
+
+    if task.stage != Stage.WAITING:
+        raise WorkflowError("Reminders are only for work waiting for client data.")
+    kind = OutgoingMessage.Kind.OVERDUE if task.due_date < timezone.localdate() else OutgoingMessage.Kind.REMINDER
+    stamp = timezone.now().strftime("%Y%m%d%H%M%S")
+    n = 0
+    for channel, to in ((OutgoingMessage.Channel.EMAIL, task.client.email), (OutgoingMessage.Channel.WHATSAPP, task.client.mobile)):
+        if to and queue_message(f"man:{task.pk}:{stamp}:{channel}", kind, channel, to, task_context(task),
+                                client=task.client, task=task):
+            n += 1
+    TaskEvent.objects.create(task=task, user=user, text=f"Reminder to client prepared by hand ({n} message(s))")
+    return n

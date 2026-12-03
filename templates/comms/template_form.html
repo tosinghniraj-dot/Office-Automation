@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'comms:templates' %}">Message templates</a> / {{ label }}</div>
+    <h1>{{ label }} — {% if is_email %}Email{% else %}WhatsApp{% endif %}</h1>
+    <div class="sub">Words in curly brackets are filled in for each client. Keep WhatsApp messages short.</div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-7">
+    <form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% if is_email %}<label class="form-label" for="{{ form.subject.id_for_label }}">Subject</label>{{ form.subject }}{% for e in form.subject.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}{% else %}{{ form.subject.as_hidden }}{% endif %}
+      <label class="form-label mt-3" for="{{ form.body.id_for_label }}">Message</label>{{ form.body }}
+      {% for e in form.body.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+      <div class="d-flex flex-wrap gap-2 border-top pt-3 mt-3">
+        <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+        <button class="btn btn-light" name="preview" value="1" formaction="?preview=1"><i class="bi bi-eye me-1"></i>Preview</button>
+        <a class="btn btn-light" href="{% url 'comms:templates' %}">Cancel</a>
+        <button class="btn btn-outline-secondary ms-auto" name="reset" value="1" formnovalidate>Reset to default</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-5 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Preview (sample client)</h2>
+      {% if is_email %}<div class="small"><b>{{ preview_subject }}</b></div>{% endif %}
+      <pre class="rs-msg">{{ preview_body }}</pre>
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Placeholders</h2>
+      <table class="table table-sm mb-0">{% for k, v in placeholders.items %}<tr><td class="mono">{{ "{" }}{{ k }}{{ "}" }}</td><td class="text-muted">{{ v }}</td></tr>{% endfor %}</table>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -43,6 +43,8 @@
 
   // Toasts: close button; info / success fade after a while, warnings and errors stay
   $$('.rs-toast .x').forEach((b) => b.addEventListener('click', () => b.parentElement.remove()));
+  // [data-print] buttons print the page (reports)
+  $$('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
   // <select data-autosubmit> submits its form when changed (staff pickers)
   $$('select[data-autosubmit]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
   $$('.rs-toast').forEach((t) => {

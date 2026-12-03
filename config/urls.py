@@ -20,6 +20,8 @@ urlpatterns = [
     path("clients/", include("apps.clients.urls")),
     path("compliance/", include("apps.compliance.urls")),
     path("work/", include("apps.work.urls")),
+    path("messages/", include("apps.comms.urls")),
+    path("reports/", include("apps.reports.urls")),
     path("admin/", admin.site.urls),
 ]
 

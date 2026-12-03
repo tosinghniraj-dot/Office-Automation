@@ -6,8 +6,9 @@ TaskEvent      everything that happened to a task (stage changes, allocation, no
 TimeEntry      minutes spent, against a task or a client; staff edit until the Partner approves and locks
 DocumentType   editable list of documents clients send ("Sales register", "Bank statement"...)
 InOutEntry     the In-Out register: logging data received is THE trigger that moves waiting tasks forward
-OutgoingMessage  queue of client / staff messages (email, WhatsApp, SMS). Phase 2 only queues and holds them;
-               the sending engines come in Phase 3.
+OutgoingMessage  queue of client / staff messages. Email is sent by apps.comms.sender once Mail settings are
+               complete; WhatsApp is click-to-send (staff open it in WhatsApp and mark it sent); SMS is for staff
+               only and not in use (DLT pending).
 """
 from django.conf import settings
 from django.db import models
@@ -208,10 +209,11 @@ class OutgoingMessage(models.Model):
         ESCALATION = "ESCALATION", "Escalation to Partner"
         ACK = "ACK", "Acknowledgement"
         STAFF = "STAFF", "Staff update"
+        REPORT = "REPORT", "Daily report"
 
     class Status(models.TextChoices):
-        HELD = "HELD", "Held (sending engine not set up yet)"
-        QUEUED = "QUEUED", "Queued"
+        HELD = "HELD", "To send by hand"
+        QUEUED = "QUEUED", "Queued for automatic email"
         SENT = "SENT", "Sent"
         CANCELLED = "CANCELLED", "Cancelled"
         FAILED = "FAILED", "Failed"
@@ -230,6 +232,9 @@ class OutgoingMessage(models.Model):
     dedupe_key = models.CharField(max_length=120, unique=True)
     cancel_reason = models.CharField(max_length=120, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    sent_to = models.CharField(max_length=255, blank=True, help_text="Address actually used (test mode: the test address)")
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_error = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

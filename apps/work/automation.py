@@ -22,9 +22,10 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.comms.render import queue_message, task_context
 from apps.compliance.engine import due_items, find_extension, load_overrides, statutory_due_date
 from apps.compliance.models import ClientService
-from apps.core.models import FirmProfile, OfficeSettings
+from apps.core.models import OfficeSettings
 from apps.work.allocation import allocate
 from apps.work.models import OPEN_STAGES, OutgoingMessage, Stage, Task, TaskEvent
 
@@ -93,11 +94,6 @@ def sync_due_dates(today):
     return changed
 
 
-def _queue(dedupe_key, **fields):
-    _, created = OutgoingMessage.objects.get_or_create(dedupe_key=dedupe_key[:120], defaults=fields)
-    return created
-
-
 def _client_channels(client):
     out = []
     if client.email:
@@ -109,40 +105,25 @@ def _client_channels(client):
 
 
 def queue_reminders(today):
-    firm = FirmProfile.get()
     n = 0
     waiting = Task.objects.filter(stage=Stage.WAITING, reminders_stopped=False, client__reminders_enabled=True,
-                                  service__data_needed_from_client=True).select_related("client", "service")
+                                  service__data_needed_from_client=True).select_related("client", "service", "assigned_to")
     for t in waiting:
         days_left = (t.due_date - today).days
-        docs = t.service.document_list
-        doc_text = "\n".join(f"  • {d}" for d in docs) or "  • the data for this work"
-        sign = f"\n\nRegards,\n{firm.name}\n{firm.description}"
         if days_left >= 0:
             # the most recent reminder day reached (catches up once if the server was off, never floods)
             due_days = [d for d in t.service.reminder_day_list if d >= days_left]
             if not due_days:
                 continue
-            d = min(due_days)
-            kind, key = OutgoingMessage.Kind.REMINDER, f"rem:{t.pk}:{d}"
-            when = "today" if days_left == 0 else f"on {t.due_date:%d-%m-%Y} ({days_left} day{'s' if days_left != 1 else ''} left)"
-            subject = f"Reminder: data for {t.service.name} – {t.period_label}"
-            body = (f"Dear {t.client.name},\n\n{t.service.name} for {t.period_label} is due {when}. "
-                    f"Kindly share:\n{doc_text}\n\nIf already sent, please ignore this message.{sign}")
+            kind, key = OutgoingMessage.Kind.REMINDER, f"rem:{t.pk}:{min(due_days)}"
         else:
-            late = -days_left
-            marks = [d for d in OVERDUE_REMINDER_DAYS if d <= late]
+            marks = [d for d in OVERDUE_REMINDER_DAYS if d <= -days_left]
             if not marks:
                 continue
-            d = max(marks)
-            kind, key = OutgoingMessage.Kind.OVERDUE, f"ovd:{t.pk}:{d}"
-            subject = f"Overdue: {t.service.name} – {t.period_label}"
-            body = (f"Dear {t.client.name},\n\n{t.service.name} for {t.period_label} was due on "
-                    f"{t.due_date:%d-%m-%Y}. We have not yet received:\n{doc_text}\n\n"
-                    f"Late filing may attract late fee and interest. Kindly share the data at the earliest.{sign}")
+            kind, key = OutgoingMessage.Kind.OVERDUE, f"ovd:{t.pk}:{max(marks)}"
+        ctx = task_context(t, today)
         for channel, to in _client_channels(t.client):
-            if _queue(f"{key}:{channel}", channel=channel, kind=kind, client=t.client, task=t, to=to,
-                      subject=subject, body=body):
+            if queue_message(f"{key}:{channel}", kind, channel, to, ctx, client=t.client, task=t):
                 n += 1
     return n
 
@@ -155,11 +136,8 @@ def queue_escalations(today):
         partner = t.client.partner_in_charge
         if not partner:
             continue
-        body = (f"{t.service.name} – {t.period_label} of {t.client.name} was due on {t.due_date:%d-%m-%Y} and is "
-                f"still '{t.get_stage_display()}'. Assigned to: {t.assigned_to or 'nobody'}.")
-        if _queue(f"esc:{t.pk}", channel=OutgoingMessage.Channel.EMAIL, kind=OutgoingMessage.Kind.ESCALATION,
-                  staff=partner, task=t, client=t.client, to=partner.email,
-                  subject=f"Overdue {(today - t.due_date).days} days: {t.client.name} – {t.service.name}", body=body):
+        if queue_message(f"esc:{t.pk}", OutgoingMessage.Kind.ESCALATION, OutgoingMessage.Channel.EMAIL,
+                         partner.email, task_context(t, today), staff=partner, task=t, client=t.client):
             n += 1
     return n
 
@@ -204,6 +182,15 @@ def run(today=None, force=False, backup=True):
             "reminders_queued": queue_reminders(today),
             "escalations_queued": queue_escalations(today),
         }
+        from apps.comms import sender
+        from apps.reports.daily import queue_daily_report
+
+        summary["daily_report"] = queue_daily_report(timezone.localtime())
+        try:
+            summary["email"] = sender.send_queued()
+        except Exception as exc:  # sending must never stop the rest of the automation
+            logger.exception("Email sending failed")
+            summary["email"] = {"error": str(exc)}
         if backup:
             try:
                 summary["backup"] = str(backup_database(today, cfg) or "")
