@@ -1,0 +1,160 @@
+from datetime import timedelta
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.clients.models import Client, Constitution, DigitalSignature, GSTRegistration
+from apps.compliance.engine import due_items
+from apps.compliance.models import ClientService, Service
+from apps.core import audit
+from apps.core.forms import FirmProfileForm
+from apps.core.models import ActivityLog, FirmProfile
+
+TONES = ["blue", "teal", "purple", "amber", "green", "grey"]
+
+
+def _greeting(now):
+    h = now.hour
+    return "Good morning" if h < 12 else "Good afternoon" if h < 17 else "Good evening"
+
+
+def dashboard(request):
+    now = timezone.localtime()
+    today = now.date()
+    user = request.user
+    mine = request.GET.get("scope") == "mine" or not user.can_edit_masters
+
+    active = Client.objects.filter(status=Client.Status.ACTIVE)
+    services = ClientService.objects.filter(client__status=Client.Status.ACTIVE).select_related(
+        "client", "service", "gst_registration", "assigned_to")
+    if mine:
+        services = services.filter(Q(assigned_to=user) | Q(reviewer=user))
+    week = due_items(services, today, today + timedelta(days=6))
+    month_end = (today.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    month = due_items(services, today, month_end)
+    dsc = DigitalSignature.expiring(30).select_related("client").order_by("valid_until")
+    n_dsc_expired = dsc.filter(valid_until__lt=today).count()
+
+    clients_without_services = active.annotate(n=Count("services")).filter(n=0).count()
+    unassigned = services.filter(assigned_to__isnull=True, effective_to__isnull=True).count()
+
+    n_active = active.count()
+    by_const = (active.values("constitution").annotate(n=Count("id")).order_by("-n"))
+    labels = dict(Constitution.choices)
+    mix = [{"label": labels.get(r["constitution"], r["constitution"]), "n": r["n"],
+            "pct": round(r["n"] * 100 / n_active) if n_active else 0} for r in by_const[:6]]
+
+    scheme_counts = dict(GSTRegistration.objects.filter(is_active=True, client__status=Client.Status.ACTIVE)
+                         .values_list("scheme").annotate(n=Count("id")))
+
+    queue = []
+    if n_dsc_expired:
+        queue.append({"url": reverse("clients:dsc_register") + "?show=expired", "icon": "usb-drive", "tone": "red",
+                      "title": "DSCs expired", "text": "Renew before the next filing", "count": n_dsc_expired})
+    if dsc.count() - n_dsc_expired:
+        queue.append({"url": reverse("clients:dsc_register"), "icon": "usb-drive", "tone": "amber",
+                      "title": "DSCs expiring in 30 days", "text": "Inform the clients now", "count": dsc.count() - n_dsc_expired})
+    if clients_without_services and not mine:
+        queue.append({"url": reverse("clients:list") + "?status=ACTIVE", "icon": "ui-checks", "tone": "amber",
+                      "title": "Clients without services", "text": "Their due dates cannot be tracked yet",
+                      "count": clients_without_services})
+    if unassigned and not mine:
+        queue.append({"url": reverse("compliance:calendar"), "icon": "person-x", "tone": "amber",
+                      "title": "Services with no staff assigned", "text": "Assign a person to each service",
+                      "count": unassigned})
+
+    summary = (f"{len(week)} compliance item{'s' if len(week) != 1 else ''} due in the next 7 days"
+               + (f", {dsc.count()} DSC{'s' if dsc.count() != 1 else ''} need attention" if dsc.count() else "")
+               + ".")
+    return render(request, "core/dashboard.html", {
+        "greeting": _greeting(now), "today": today, "summary": summary, "mine": mine,
+        "kpis": [
+            {"icon": "buildings", "tone": "blue", "value": n_active, "label": "Active clients",
+             "foot": f"{Client.objects.filter(status=Client.Status.PROSPECT).count()} prospects"},
+            {"icon": "calendar-week", "tone": "amber" if week else "teal", "value": len(week), "label": "Due in next 7 days",
+             "foot": f"{len({i.client.pk for i in week})} clients"},
+            {"icon": "calendar3", "tone": "purple", "value": len(month), "label": f"Due by {month_end:%d %b}",
+             "foot": "Rest of this month"},
+            {"icon": "usb-drive", "tone": "red" if n_dsc_expired else ("amber" if dsc.count() else "green"),
+             "value": dsc.count(), "label": "DSC expired / expiring",
+             "foot": f"{n_dsc_expired} already expired" if n_dsc_expired else "Within 30 days"},
+        ],
+        "week": week[:12], "week_more": max(0, len(week) - 12),
+        "dsc": dsc[:6], "queue": queue, "mix": mix, "n_active": n_active,
+        "schemes": [("Monthly", scheme_counts.get("MONTHLY", 0), "blue"), ("QRMP", scheme_counts.get("QRMP", 0), "teal"),
+                    ("Composition", scheme_counts.get("COMPOSITION", 0), "purple")],
+        "n_staff": User.objects.filter(is_active=True).count(),
+        "n_services": Service.objects.filter(is_active=True).count(),
+        "recent": Client.objects.order_by("-created_at")[:6],
+    })
+
+
+def search(request):
+    q = (request.GET.get("q") or "").strip()
+    clients = regs = staff = []
+    if len(q) >= 2:
+        clients = Client.objects.filter(
+            Q(name__icontains=q) | Q(trade_name__icontains=q) | Q(file_no__iexact=q) | Q(pan__iexact=q)
+            | Q(tan__iexact=q) | Q(cin__iexact=q) | Q(llpin__iexact=q) | Q(contacts__name__icontains=q)
+        ).distinct()[:30]
+        regs = GSTRegistration.objects.filter(gstin__icontains=q).select_related("client")[:20]
+        staff = User.objects.filter(
+            Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(username__icontains=q) | Q(employee_code__iexact=q)
+        )[:10]
+        if len(clients) == 1 and not regs and not staff:
+            return redirect(clients[0])
+    return render(request, "core/search.html", {"q": q, "clients": clients, "regs": regs, "staff": staff})
+
+
+def activity_log(request):
+    if not request.user.is_partner:
+        raise PermissionDenied("Only a Partner can see the audit trail.")
+    qs = ActivityLog.objects.select_related("user")
+    f = {k: request.GET.get(k, "") for k in ("user", "action", "model")}
+    if f["user"]:
+        qs = qs.filter(user_id=f["user"])
+    if f["action"]:
+        qs = qs.filter(action=f["action"])
+    if f["model"]:
+        qs = qs.filter(model=f["model"])
+    page = Paginator(qs, 50).get_page(request.GET.get("page"))
+    return render(request, "core/activity_log.html", {
+        "page": page, "f": f, "users": User.objects.all(), "actions": ActivityLog.Action.choices,
+        "models": ActivityLog.objects.values_list("model", flat=True).distinct().order_by("model"),
+    })
+
+
+def firm_settings(request):
+    if not request.user.is_partner:
+        raise PermissionDenied("Only a Partner can change the firm settings.")
+    firm = FirmProfile.get()
+    form = FirmProfileForm(request.POST or None, instance=firm)
+    if request.method == "POST" and form.is_valid():
+        changes = audit.form_changes(form)
+        form.save()
+        if changes:
+            audit.log(request.user, ActivityLog.Action.UPDATE, firm, changes)
+        messages.success(request, "Firm settings saved.")
+        return redirect("firm_settings")
+    return render(request, "core/firm_settings.html", {"form": form})
+
+
+def health(request):
+    return JsonResponse({"success": True})
+
+
+def error_403(request, exception=None):
+    return render(request, "core/error.html", {"code": 403, "title": "Not allowed",
+                                               "text": str(exception) if exception else "Your role does not allow this page."}, status=403)
+
+
+def error_404(request, exception=None):
+    return render(request, "core/error.html", {"code": 404, "title": "Page not found",
+                                               "text": "The record may have been deleted, or the link is wrong."}, status=404)

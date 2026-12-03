@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit {{ object.name }}{% else %}Add client{% endif %}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'clients:list' %}">Clients</a> / {% if object %}<a href="{{ object.get_absolute_url }}">{{ object.file_no }}</a> / Edit{% else %}New{% endif %}</div>
+    <h1>{% if object %}Edit {{ object.name }}{% else %}Add a client{% endif %}</h1>
+    <div class="sub">PAN, TAN, CIN and LLPIN are checked for format, and the PAN is checked against the constitution.</div>
+  </div>
+</div>
+<form method="post" class="rs-card rs-card-pad" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="rs-section-title">Identity</div>
+  <div class="row g-3 mb-4">
+    {% for name in "file_no name trade_name constitution status group new_group"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+  </div>
+  <div class="rs-section-title">Registrations</div>
+  <div class="row g-3 mb-4">
+    {% for name in "pan tan cin llpin date_of_incorporation"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+    <div class="col-12 form-text mt-1"><i class="bi bi-info-circle me-1"></i>Add GSTINs on the client page after saving — a client can have several.</div>
+  </div>
+  <div class="rs-section-title">Address &amp; contact</div>
+  <div class="row g-3 mb-4">
+    {% for name in "address city state pincode email mobile"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+  </div>
+  <div class="rs-section-title">Office</div>
+  <div class="row g-3 mb-4">
+    {% for name in "partner_in_charge manager onboarded_on tax_audit_applicable statutory_audit_applicable notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+  </div>
+  <div class="d-flex gap-2 border-top pt-3">
+    <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save client</button>
+    <a class="btn btn-light" href="{% if object %}{{ object.get_absolute_url }}{% else %}{% url 'clients:list' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

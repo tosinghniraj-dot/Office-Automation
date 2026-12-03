@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Confirm delete{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div><h1>Delete {{ object }}?</h1><div class="sub">This cannot be undone. The deletion is recorded in the audit trail.</div></div></div>
+<form method="post" class="rs-card rs-verdict bad" style="max-width: 720px">
+  {% csrf_token %}
+  <span class="ic ic-red"><i class="bi bi-exclamation-triangle"></i></span>
+  <div class="d-flex flex-column gap-2">
+    <div class="eyebrow text-danger">Permanent deletion</div>
+    <div class="fw-semibold">{{ object }}</div>
+    {% if warning %}<div class="small">{{ warning }}</div>{% endif %}
+    {% if object.gstin and object.services.exists %}<div class="small">The services linked to this GSTIN ({{ object.services.count }}) will be removed as well.</div>{% endif %}
+    <div class="d-flex gap-2 mt-2"><button class="btn btn-danger"><i class="bi bi-trash me-1"></i>Yes, delete</button>
+      <a class="btn btn-light" href="{{ back }}">Cancel</a></div>
+  </div>
+</form>
+{% endblock %}

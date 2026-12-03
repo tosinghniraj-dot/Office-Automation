@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Service catalogue{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Service catalogue</div>
+    <h1>Service catalogue</h1>
+    <div class="sub">Every service the office offers and the rule that gives its due date. Defaults follow the normal statutory dates — check them against the latest notifications and record extensions separately.</div>
+  </div>
+  <div class="ms-auto d-flex gap-2">
+    <a class="btn btn-light" href="{% url 'compliance:overrides' %}"><i class="bi bi-calendar2-plus me-1"></i>Extensions</a>
+    {% if user.can_edit_masters %}<a class="btn btn-primary" href="{% url 'compliance:service_create' %}"><i class="bi bi-plus-lg me-1"></i>Add service</a>{% endif %}
+  </div>
+</div>
+<div class="d-flex gap-2 mb-3" role="group" aria-label="Show">
+  <a class="rs-filter {% if show == 'active' %}on{% endif %}" href="?show=active">In use</a>
+  <a class="rs-filter {% if show == 'all' %}on{% endif %}" href="?show=all">Including inactive</a>
+</div>
+{% for cat, services in groups.items %}
+<section class="rs-card overflow-hidden mb-3">
+  <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">{{ cat }}</h2><span class="rs-chip chip-grey">{{ services|length }}</span></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Service</th><th>Frequency</th><th>Due date rule</th><th>Law / form</th><th class="text-center">Clients</th><th class="pe-4"></th></tr></thead>
+    <tbody>
+    {% for s in services %}
+      <tr {% if not s.is_active %}class="text-muted"{% endif %}>
+        <td class="ps-4"><span class="fw-semibold">{{ s.name }}</span> {% if not s.is_statutory %}<span class="rs-chip chip-grey">Internal target</span>{% endif %}{% if not s.is_active %}<span class="rs-chip chip-grey">Inactive</span>{% endif %}
+          <div class="small text-muted"><span class="mono">{{ s.code }}</span>{% if s.level == 'GSTIN' %} · per GSTIN ({{ s.gst_schemes|lower }}){% endif %}</div></td>
+        <td class="small">{{ s.get_frequency_display }}</td>
+        <td class="small">{{ s.rule_text }}{% if s.description %}<div class="text-muted">{{ s.description }}</div>{% endif %}</td>
+        <td class="small">{{ s.law_reference|default:"—" }}{% if s.form_name %}<div class="text-muted">{{ s.form_name }}</div>{% endif %}</td>
+        <td class="text-center tabular">{{ s.n_clients }}</td>
+        <td class="pe-4 text-end">{% if user.can_edit_masters %}<a class="btn btn-sm btn-light" href="{% url 'compliance:service_update' s.pk %}" title="Edit" aria-label="Edit {{ s.name }}"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% empty %}
+<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No services</div><div>Run <code>python manage.py seed_services</code> to load the defaults.</div></div>
+{% endfor %}
+{% endblock %}

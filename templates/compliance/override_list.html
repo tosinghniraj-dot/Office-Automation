@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Due date extensions{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Due date extensions</div>
+    <h1>Due date extensions</h1>
+    <div class="sub">When CBIC, CBDT or MCA extends a due date, record it here with the notification or order number. The calendar uses the extended date for every client, or only for one state if the extension is state-specific.</div>
+  </div>
+  {% if user.can_edit_masters %}<div class="ms-auto"><a class="btn btn-primary" href="{% url 'compliance:override_create' %}"><i class="bi bi-plus-lg me-1"></i>Record extension</a></div>{% endif %}
+</div>
+<section class="rs-card overflow-hidden">
+  {% if overrides %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Service</th><th>Period</th><th>State</th><th>Extended to</th><th>Reference</th><th>Recorded by</th><th class="pe-4"></th></tr></thead>
+    <tbody>
+    {% for o in overrides %}
+      <tr>
+        <td class="ps-4 fw-semibold">{{ o.service.name }}</td>
+        <td class="mono small">{{ o.period_key }}</td>
+        <td class="small">{{ o.get_state_display|default:"All states" }}</td>
+        <td><span class="rs-chip chip-green">{{ o.due_date|date:"d-m-Y" }}</span></td>
+        <td class="small">{{ o.reference }}{% if o.notes %}<div class="text-muted">{{ o.notes }}</div>{% endif %}</td>
+        <td class="small">{{ o.created_by|default:"—" }}<div class="text-muted">{{ o.created_at|date:"d-m-Y" }}</div></td>
+        <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}
+          <a class="btn btn-sm btn-light" href="{% url 'compliance:override_update' o.pk %}" title="Edit" aria-label="Edit extension"><i class="bi bi-pencil"></i></a>
+          <a class="btn btn-sm btn-light" href="{% url 'compliance:override_delete' o.pk %}" title="Delete" aria-label="Delete extension"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No extensions recorded</div><div>All due dates follow the service catalogue.</div></div>
+  {% endif %}
+</section>
+{% endblock %}

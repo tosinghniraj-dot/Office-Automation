@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}DSC register{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / DSC register</div>
+    <h1>DSC register</h1>
+    <div class="sub">Digital signatures of active clients. Renew before expiry — a GST, ROC or income-tax filing cannot be signed with an expired DSC.</div>
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-sm-4"><div class="rs-card rs-kpi"><span class="ic ic-red"><i class="bi bi-x-octagon"></i></span><div><div class="v tabular">{{ counts.expired }}</div><div class="l">Expired</div></div></div></div>
+  <div class="col-sm-4"><div class="rs-card rs-kpi"><span class="ic ic-amber"><i class="bi bi-hourglass-split"></i></span><div><div class="v tabular">{{ counts.soon }}</div><div class="l">Expiring in 30 days</div></div></div></div>
+  <div class="col-sm-4"><div class="rs-card rs-kpi"><span class="ic ic-blue"><i class="bi bi-usb-drive"></i></span><div><div class="v tabular">{{ counts.all }}</div><div class="l">DSCs on record</div></div></div></div>
+</div>
+<section class="rs-card overflow-hidden">
+  <div class="px-4 pt-3 pb-2 d-flex flex-wrap gap-2" role="group" aria-label="Show">
+    <a class="rs-filter {% if show == 'attention' %}on{% endif %}" href="?show=attention">Needs attention</a>
+    <a class="rs-filter {% if show == 'expired' %}on{% endif %}" href="?show=expired">Expired</a>
+    <a class="rs-filter {% if show == 'all' %}on{% endif %}" href="?show=all">All</a>
+  </div>
+  {% if dscs %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Holder</th><th>Client</th><th>Valid until</th><th>Custody</th><th class="pe-4">Status</th></tr></thead>
+    <tbody>
+    {% for d in dscs %}
+      <tr>
+        <td class="ps-4 fw-semibold">{{ d.holder_name }}{% if d.holder_pan %}<div class="small mono text-muted">{{ d.holder_pan }}</div>{% endif %}</td>
+        <td><a class="text-decoration-none" href="{{ d.client.get_absolute_url }}?tab=dsc">{{ d.client.name }}</a><div class="small text-muted">{{ d.client.file_no }}</div></td>
+        <td>{{ d.valid_until|date:"d-m-Y" }}</td>
+        <td class="small">{{ d.get_custody_display }}{% if d.token_location %} · {{ d.token_location }}{% endif %}</td>
+        <td class="pe-4"><span class="rs-chip chip-{{ d.status.1 }}">{{ d.status.0 }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">{% if show == 'all' %}No DSC recorded yet{% else %}Nothing needs attention{% endif %}</div><div>DSCs are added on each client's page, under the DSC tab.</div></div>
+  {% endif %}
+</section>
+{% endblock %}

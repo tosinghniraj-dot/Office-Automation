@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<section class="rs-hero mb-4">
+  <svg class="art" viewBox="0 0 420 200" aria-hidden="true">
+    <g fill="none" stroke="#1F3A6E" stroke-width="1"><path d="M0 40h420M0 80h420M0 120h420M0 160h420M60 0v200M140 0v200M220 0v200M300 0v200M380 0v200"/></g>
+    <rect x="170" y="38" width="96" height="124" rx="10" fill="#13284D" stroke="#2F5BEA" stroke-width="2"/>
+    <rect x="300" y="38" width="96" height="124" rx="10" fill="#13284D" stroke="#0E9F9A" stroke-width="2"/>
+    <path d="M184 64h58M184 84h68M184 104h50M184 124h62M314 64h58M314 84h68M314 104h50M314 124h62" stroke="#3E5A8F" stroke-width="5" stroke-linecap="round"/>
+    <path d="M248 64h52M256 84h44M240 104h60" stroke="#5DD6CF" stroke-width="2" stroke-dasharray="4 4"/>
+    <circle cx="283" cy="150" r="20" fill="#16A34A"/><path d="M274 150l6 6 12-12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="position-relative" style="max-width: 640px">
+    <div class="eyebrow">{{ today|date:"l, d F Y" }}</div>
+    <h1>{{ greeting }}, {{ user.first_name|default:user.username }}</h1>
+    <p>{{ summary }}</p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <a href="{% url 'compliance:calendar' %}?view=week" class="btn btn-primary"><i class="bi bi-calendar-week me-1"></i>This week's due dates</a>
+      {% if user.can_edit_masters %}<a href="{% url 'clients:create' %}" class="btn btn-light"><i class="bi bi-plus-lg me-1"></i>Add client</a>{% endif %}
+      {% if user.can_edit_masters %}
+        {% if mine %}<a href="?scope=all" class="btn btn-outline-light">Show all staff</a>{% else %}<a href="?scope=mine" class="btn btn-outline-light">Show only my work</a>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="row g-3 mb-4" aria-label="Key figures">
+  {% for k in kpis %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="rs-card rs-kpi">
+      <div class="d-flex justify-content-between align-items-center"><span class="ic ic-{{ k.tone }}"><i class="bi bi-{{ k.icon }}"></i></span></div>
+      <div><div class="v tabular">{{ k.value|inr }}</div><div class="l">{{ k.label }}</div></div>
+      <div class="f">{{ k.foot }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+{% if user.can_edit_masters %}
+<section class="row g-3 mb-4" aria-label="Quick actions">
+  <div class="col-sm-6 col-xl-3"><a href="{% url 'clients:create' %}" class="rs-qa"><span class="ic" style="background:#2F5BEA"><i class="bi bi-building-add"></i></span><span class="t">Add a client</span><span class="d">PAN, GSTIN, contacts, DSC</span></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="{% url 'clients:import' %}" class="rs-qa"><span class="ic" style="background:#0E9F9A"><i class="bi bi-file-earmark-spreadsheet"></i></span><span class="t">Import client list</span><span class="d">From Excel or CSV</span></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="{% url 'compliance:calendar' %}" class="rs-qa"><span class="ic" style="background:#7C3AED"><i class="bi bi-calendar-check"></i></span><span class="t">Compliance calendar</span><span class="d">Month view, Excel export</span></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="{% url 'compliance:override_create' %}" class="rs-qa"><span class="ic" style="background:#D97706"><i class="bi bi-calendar2-plus"></i></span><span class="t">Record an extension</span><span class="d">CBIC / CBDT / MCA notification</span></a></div>
+</section>
+{% endif %}
+
+<section class="row g-3 mb-4">
+  <div class="col-xl-8">
+    <div class="rs-card overflow-hidden h-100">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2">
+        <h2 class="rs-card-title mb-0">Due in the next 7 days</h2><span class="rs-chip chip-grey">{{ week|length|add:week_more }}</span>
+        <a class="ms-auto small" href="{% url 'compliance:calendar' %}?view=week{% if mine %}&staff=me{% endif %}">Open calendar</a>
+      </div>
+      {% if week %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Due</th><th>Client</th><th>Service · period</th><th class="pe-4">Assigned to</th></tr></thead>
+        <tbody>
+        {% for it in week %}
+          <tr>
+            <td class="ps-4 text-nowrap"><b>{{ it.due_date|date:"d M" }}</b><br><span class="rs-chip chip-{{ it|days_left_tone:today }}">{{ it|days_left_words:today }}</span></td>
+            <td><a href="{{ it.client.get_absolute_url }}?tab=services" class="fw-semibold text-decoration-none">{{ it.client.name }}</a><div class="small text-muted">{{ it.client.file_no }}{% if it.client_service.gst_registration %} · <span class="mono">{{ it.client_service.gst_registration.gstin }}</span>{% endif %}</div></td>
+            <td>{{ it.service.name }}<div class="small text-muted">{{ it.period.label }}{% if it.extension %} · <span class="text-success">extended</span>{% endif %}</div></td>
+            <td class="pe-4">{% if it.client_service.assigned_to %}{{ it.client_service.assigned_to }}{% else %}<span class="rs-chip chip-amber">Not assigned</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if week_more %}<div class="px-4 py-2 small text-muted border-top">and {{ week_more }} more — <a href="{% url 'compliance:calendar' %}?view=week">see all</a></div>{% endif %}
+      {% else %}
+      <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing due in the next 7 days</div>
+        <div>Due dates appear here once clients have services set up. <a href="{% url 'clients:list' %}">Open the client list.</a></div></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <div class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Needs attention</h2>
+      {% if queue %}
+      <div class="rs-queue mt-2">
+        {% for q in queue %}
+        <a href="{{ q.url }}"><span class="ic ic-{{ q.tone }}"><i class="bi bi-{{ q.icon }}"></i></span>
+          <span class="flex-grow-1"><span class="t">{{ q.title }}</span><span class="d">{{ q.text }}</span></span>
+          <span class="rs-chip chip-{{ q.tone }}">{{ q.count }}</span></a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0 mt-2"><i class="bi bi-check-circle-fill text-success me-1"></i>Nothing waiting. DSCs are valid and every client has services and staff assigned.</p>
+      {% endif %}
+    </div>
+    <div class="rs-card rs-card-pad">
+      <div class="d-flex justify-content-between align-items-center"><h2 class="rs-card-title mb-0">DSC expiry</h2><a class="small" href="{% url 'clients:dsc_register' %}">Register</a></div>
+      {% for d in dsc %}
+        <div class="d-flex justify-content-between align-items-center py-2 {% if not forloop.last %}border-bottom{% endif %}">
+          <span><span class="d-block fw-semibold small">{{ d.holder_name }}</span><span class="small text-muted">{{ d.client.name }}</span></span>
+          <span class="rs-chip chip-{{ d.status.1 }}">{{ d.valid_until|date:"d M Y" }}</span>
+        </div>
+      {% empty %}
+        <p class="text-muted small mb-0 mt-2">No DSC expires in the next 30 days.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="row g-3 mb-2">
+  <div class="col-lg-6">
+    <div class="rs-card rs-card-pad h-100">
+      <h2 class="rs-card-title">Active clients by constitution</h2>
+      <div class="rs-card-sub mb-3">{{ n_active|inr }} active client{{ n_active|pluralize }}</div>
+      <div class="d-flex flex-column gap-3">
+      {% for m in mix %}
+        <div class="d-grid align-items-center gap-3" style="grid-template-columns: minmax(150px, 1.3fr) minmax(0, 3fr) 48px">
+          <span class="fw-semibold small">{{ m.label }}</span>
+          <span class="rs-bar" style="height:10px"><span style="width: {{ m.pct }}%; background: var(--rs-blue)"></span></span>
+          <span class="small fw-semibold text-end tabular">{{ m.n }}</span>
+        </div>
+      {% empty %}
+        <div class="rs-empty py-2">{% include "includes/_empty.html" %}<div class="t">No clients yet</div><div><a href="{% url 'clients:import' %}">Import the client list</a> or <a href="{% url 'clients:create' %}">add one</a>.</div></div>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="rs-card rs-card-pad h-100">
+      <h2 class="rs-card-title">Office at a glance</h2>
+      <div class="row g-3 mt-1">
+        {% for label, n, tone in schemes %}
+        <div class="col-4"><div class="p-3 rounded-3" style="background: var(--rs-{{ tone }}-soft)"><div class="fs-4 fw-bold tabular">{{ n }}</div><div class="small text-muted">GSTINs – {{ label }}</div></div></div>
+        {% endfor %}
+        <div class="col-6"><div class="p-3 rounded-3" style="background: var(--rs-surface-2)"><div class="fs-4 fw-bold tabular">{{ n_staff }}</div><div class="small text-muted">Active staff</div></div></div>
+        <div class="col-6"><div class="p-3 rounded-3" style="background: var(--rs-surface-2)"><div class="fs-4 fw-bold tabular">{{ n_services }}</div><div class="small text-muted">Services in catalogue</div></div></div>
+      </div>
+      {% if recent %}
+      <div class="rs-section-title mt-4">Recently added clients</div>
+      <div class="d-flex flex-wrap gap-2">{% for c in recent %}<a class="rs-chip chip-blue text-decoration-none" href="{{ c.get_absolute_url }}">{{ c.name }} · {{ c.file_no }}</a>{% endfor %}</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

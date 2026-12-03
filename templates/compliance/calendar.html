@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Compliance calendar{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Compliance calendar</div>
+    <h1>{% if view == 'week' %}Next 7 days{% else %}{{ first|date:"F Y" }}{% endif %}</h1>
+    <div class="sub">{{ count }} due date{{ count|pluralize }} for {{ n_clients }} client{{ n_clients|pluralize }}, {{ start|date:"d M" }} – {{ end|date:"d M Y" }}. Worked out from each client's services and the service catalogue; extensions are applied.</div>
+  </div>
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    <a class="btn btn-success" href="{% url 'compliance:calendar_export' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+  </div>
+</div>
+
+<form class="rs-card rs-card-pad mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-xl-3"><label class="form-label small" for="fm">Month</label>
+      <div class="input-group">
+        <a class="btn btn-light border" href="?{% query_replace month=prev_m|date:'Y-m' view='month' %}" aria-label="Previous month" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+        <input id="fm" type="month" name="month" value="{{ first|date:'Y-m' }}" class="form-control">
+        <a class="btn btn-light border" href="?{% query_replace month=next_m|date:'Y-m' view='month' %}" aria-label="Next month" title="Next month"><i class="bi bi-chevron-right"></i></a>
+      </div>
+    </div>
+    <div class="col-6 col-xl-2"><label class="form-label small" for="fv">View</label>
+      <select id="fv" name="view" class="form-select"><option value="month" {% if view == 'month' %}selected{% endif %}>Whole month</option><option value="week" {% if view == 'week' %}selected{% endif %}>Next 7 days</option></select></div>
+    <div class="col-6 col-xl-2"><label class="form-label small" for="fc">Category</label>
+      <select id="fc" name="category" class="form-select"><option value="">All</option>{% for v, l in categories %}<option value="{{ v }}" {% if f.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-xl-2"><label class="form-label small" for="fs">Staff</label>
+      <select id="fs" name="staff" class="form-select"><option value="">Everyone</option><option value="me" {% if f.staff == 'me' %}selected{% endif %}>Only mine</option>{% for s in staff %}<option value="{{ s.pk }}" {% if f.staff == s.pk|stringformat:"s" %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-xl-2"><label class="form-label small" for="fq">Client</label><input id="fq" name="q" value="{{ f.q }}" class="form-control" placeholder="Name or file no."></div>
+    <div class="col-12 col-xl-1"><button class="btn btn-primary w-100">Show</button></div>
+    <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="statutory" value="1" id="fst" {% if f.statutory == '1' %}checked{% endif %}><label class="form-check-label small" for="fst">Statutory due dates only (hide internal targets such as monthly bookkeeping)</label></div></div>
+  </div>
+</form>
+
+<div class="row g-3">
+  <div class="col-xl-9">
+    <section class="rs-card overflow-hidden">
+      {% if days %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Client</th><th>Service · period</th><th>Assigned to</th><th class="pe-4 text-end">When</th></tr></thead>
+        {% for day, items in days %}
+        <tbody>
+          <tr class="day-head"><th colspan="4" class="ps-4 py-2 {% if day < today %}text-muted{% elif day == today %}text-primary{% endif %}">{{ day|date:"l, d F" }}<span class="rs-chip chip-grey ms-2">{{ items|length }}</span></th></tr>
+          {% for it in items %}
+          <tr>
+            <td class="ps-4"><a href="{{ it.client.get_absolute_url }}?tab=services" class="fw-semibold text-decoration-none">{{ it.client.name }}</a>
+              <div class="small text-muted">{{ it.client.file_no }}{% if it.client_service.gst_registration %} · <span class="mono">{{ it.client_service.gst_registration.gstin }}</span>{% endif %}</div></td>
+            <td>{{ it.service.name }}{% if not it.service.is_statutory %} <span class="rs-chip chip-grey">Internal target</span>{% endif %}
+              <div class="small text-muted">{{ it.period.label }}{% if it.extension %} · <span class="text-success" title="{{ it.extension.reference }}">extended from {{ it.statutory_date|date:"d M" }}</span>{% endif %}</div></td>
+            <td class="small">{% if it.client_service.assigned_to %}{{ it.client_service.assigned_to }}{% else %}<span class="rs-chip chip-amber">Not assigned</span>{% endif %}</td>
+            <td class="pe-4 text-end"><span class="rs-chip chip-{{ it|days_left_tone:today }}">{{ it|days_left_words:today }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        {% endfor %}
+      </table></div>
+      {% else %}
+      <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No due dates in this period</div>
+        <div>Due dates appear once clients have services set up on their Services tab. Filters may also be hiding items.</div></div>
+      {% endif %}
+    </section>
+  </div>
+  <div class="col-xl-3 d-flex flex-column gap-3">
+    <div class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Most items</h2>
+      {% for name, n in by_service %}
+        <div class="d-flex justify-content-between small py-1 {% if not forloop.last %}border-bottom{% endif %}"><span>{{ name }}</span><b class="tabular">{{ n }}</b></div>
+      {% empty %}<p class="small text-muted mb-0 mt-2">—</p>{% endfor %}
+    </div>
+    {% if n_unassigned %}
+    <div class="rs-card rs-card-pad"><div class="d-flex gap-2 align-items-start"><span class="ic ic-amber rounded-3 p-2"><i class="bi bi-person-x"></i></span>
+      <div class="small"><b>{{ n_unassigned }} item{{ n_unassigned|pluralize }} without staff.</b> Assign a person on the client's Services tab so that nothing is missed.</div></div></div>
+    {% endif %}
+    <div class="rs-card rs-card-pad small text-muted">
+      <b class="text-body">Phase 1 note.</b> This calendar shows what falls due; it does not yet record whether a return is filed. Filing status, tasks and reminders come in Phase 2.
+    </div>
+  </div>
+</div>
+{% endblock %}

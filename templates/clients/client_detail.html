@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'clients:list' %}">Clients</a> / {{ client.file_no }}</div>
+    <h1>{{ client.name }}</h1>
+    <div class="sub">
+      File {{ client.file_no }} · {{ client.get_constitution_display }}{% if client.pan %} · PAN <span class="mono">{{ client.pan }}</span>{% endif %}
+      · <span class="rs-chip {% if client.status == 'ACTIVE' %}chip-green{% elif client.status == 'PROSPECT' %}chip-blue{% else %}chip-grey{% endif %}">{{ client.get_status_display }}</span>
+    </div>
+  </div>
+  {% if user.can_edit_masters %}
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    {% if user.is_partner %}<a class="btn btn-light" href="{% url 'clients:delete' client.pk %}"><i class="bi bi-trash me-1 text-danger"></i>Delete</a>{% endif %}
+    <a class="btn btn-primary" href="{% url 'clients:update' client.pk %}"><i class="bi bi-pencil me-1"></i>Edit client</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if not services and client.status == 'ACTIVE' %}
+<div class="rs-card rs-verdict mb-3">
+  <span class="ic ic-amber"><i class="bi bi-ui-checks"></i></span>
+  <div class="d-flex flex-column gap-1">
+    <div class="eyebrow" style="color: var(--rs-amber-dark)">No services set up</div>
+    <div class="small">Due dates for this client cannot be tracked until the services the office handles are added{% if not registrations and client.constitution != 'INDIVIDUAL' %} (add the GSTINs first, so the GST returns can be suggested){% endif %}.</div>
+    {% if user.can_edit_masters %}<div class="d-flex gap-2 mt-2"><a class="btn btn-sm btn-primary" href="{% url 'compliance:cs_suggest' client.pk %}">Suggest services</a><a class="btn btn-sm btn-light" href="{% url 'clients:gst_create' client.pk %}">Add GSTIN</a></div>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'overview' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-overview" type="button" role="tab">Overview</button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'gst' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-gst" type="button" role="tab">GST<span class="rs-chip chip-grey">{{ registrations|length }}</span></button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'services' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-services" type="button" role="tab">Services<span class="rs-chip chip-grey">{{ services|length }}</span></button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'contacts' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-contacts" type="button" role="tab">Contacts<span class="rs-chip chip-grey">{{ contacts|length }}</span></button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'dsc' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-dsc" type="button" role="tab">DSC<span class="rs-chip chip-grey">{{ dscs|length }}</span></button></li>
+</ul>
+
+<div class="tab-content">
+  {# ── Overview ── #}
+  <div class="tab-pane fade {% if tab == 'overview' %}show active{% endif %}" id="t-overview" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="rs-card rs-card-pad h-100">
+          <h2 class="rs-card-title">Client details</h2>
+          <dl class="kv mt-3">
+            <dt>Legal name</dt><dd>{{ client.name }}</dd>
+            {% if client.trade_name %}<dt>Trade name</dt><dd>{{ client.trade_name }}</dd>{% endif %}
+            <dt>Constitution</dt><dd>{{ client.get_constitution_display }}</dd>
+            <dt>Group</dt><dd>{{ client.group|default:"—" }}</dd>
+            <dt>PAN</dt><dd class="mono">{{ client.pan|default:"—" }}</dd>
+            <dt>TAN</dt><dd class="mono">{{ client.tan|default:"—" }}</dd>
+            {% if client.cin %}<dt>CIN</dt><dd class="mono">{{ client.cin }}</dd>{% endif %}
+            {% if client.llpin %}<dt>LLPIN</dt><dd class="mono">{{ client.llpin }}</dd>{% endif %}
+            <dt>{% if client.constitution == 'INDIVIDUAL' %}Date of birth{% else %}Incorporated{% endif %}</dt><dd>{{ client.date_of_incorporation|date:"d-m-Y"|default:"—" }}</dd>
+            <dt>Address</dt><dd>{% if client.address %}{{ client.address|linebreaksbr }}<br>{% endif %}{% if client.city or client.state or client.pincode %}{{ client.city }}{% if client.city and client.state %}, {% endif %}{{ client.state_name }} {{ client.pincode }}{% elif not client.address %}—{% endif %}</dd>
+            <dt>Email</dt><dd>{% if client.email %}<a href="mailto:{{ client.email }}">{{ client.email }}</a>{% else %}—{% endif %}</dd>
+            <dt>Mobile</dt><dd>{{ client.mobile|default:"—" }}</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="col-lg-6 d-flex flex-column gap-3">
+        <div class="rs-card rs-card-pad">
+          <h2 class="rs-card-title">Office</h2>
+          <dl class="kv mt-3">
+            <dt>Partner in charge</dt><dd>{{ client.partner_in_charge|default:"—" }}</dd>
+            <dt>Manager</dt><dd>{{ client.manager|default:"—" }}</dd>
+            <dt>Tax audit</dt><dd>{% if client.tax_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
+            <dt>Statutory audit</dt><dd>{% if client.statutory_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
+            <dt>Client since</dt><dd>{{ client.onboarded_on|date:"d-m-Y"|default:"—" }}</dd>
+            {% if client.notes %}<dt>Notes</dt><dd>{{ client.notes|linebreaksbr }}</dd>{% endif %}
+            <dt>Record</dt><dd class="small text-muted">Added {{ client.created_at|date:"d-m-Y" }}{% if client.created_by %} by {{ client.created_by }}{% endif %} · changed {{ client.updated_at|date:"d-m-Y H:i" }}</dd>
+          </dl>
+        </div>
+        <div class="rs-card overflow-hidden">
+          <div class="px-4 pt-3 pb-2 d-flex align-items-center"><h2 class="rs-card-title mb-0">Coming due dates</h2><span class="ms-2 small text-muted">past 7 and next 60 days</span></div>
+          {% if upcoming %}
+          <div class="table-responsive"><table class="table align-middle mb-0">
+            <tbody>
+            {% for it in upcoming %}
+            <tr>
+              <td class="ps-4 text-nowrap"><b>{{ it.due_date|date:"d M" }}</b></td>
+              <td>{{ it.service.name }}<div class="small text-muted">{{ it.period.label }}{% if it.client_service.gst_registration %} · {{ it.client_service.gst_registration.gstin }}{% endif %}</div></td>
+              <td class="pe-4 text-end"><span class="rs-chip chip-{{ it|days_left_tone:today }}">{{ it|days_left_words:today }}</span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+          {% else %}<p class="px-4 pb-3 small text-muted mb-0">No due dates in this window.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ── GST ── #}
+  <div class="tab-pane fade {% if tab == 'gst' %}show active{% endif %}" id="t-gst" role="tabpanel">
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">GST registrations</h2>
+        {% if user.can_edit_masters %}<a class="btn btn-sm btn-primary ms-auto" href="{% url 'clients:gst_create' client.pk %}"><i class="bi bi-plus-lg me-1"></i>Add GSTIN</a>{% endif %}</div>
+      {% if registrations %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">GSTIN</th><th>State</th><th>Scheme</th><th>Trade name</th><th>Registered</th><th>Status</th><th class="pe-4"></th></tr></thead>
+        <tbody>
+        {% for r in registrations %}
+          <tr>
+            <td class="ps-4 mono fw-semibold">{{ r.gstin }}</td>
+            <td class="small">{{ r.state_name }}</td>
+            <td class="small">{{ r.get_scheme_display }}</td>
+            <td class="small">{{ r.trade_name|default:"—" }}</td>
+            <td class="small">{{ r.registered_on|date:"d-m-Y"|default:"—" }}</td>
+            <td>{% if r.is_active %}<span class="rs-chip chip-green">Active</span>{% else %}<span class="rs-chip chip-grey">Cancelled {{ r.cancelled_on|date:"d-m-Y" }}</span>{% endif %}</td>
+            <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}
+              <a class="btn btn-sm btn-light" href="{% url 'clients:gst_update' client.pk r.pk %}" title="Edit" aria-label="Edit {{ r.gstin }}"><i class="bi bi-pencil"></i></a>
+              <a class="btn btn-sm btn-light" href="{% url 'clients:gst_delete' client.pk r.pk %}" title="Delete" aria-label="Delete {{ r.gstin }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No GSTIN recorded</div><div>Add each GST registration of this client — returns are tracked per GSTIN.</div></div>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ── Services ── #}
+  <div class="tab-pane fade {% if tab == 'services' %}show active{% endif %}" id="t-services" role="tabpanel">
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2 d-flex flex-wrap align-items-center gap-2"><h2 class="rs-card-title mb-0">Services handled by the office</h2>
+        {% if user.can_edit_masters %}<span class="ms-auto d-flex gap-2"><a class="btn btn-sm btn-light" href="{% url 'compliance:cs_suggest' client.pk %}"><i class="bi bi-magic me-1"></i>Suggest services</a>
+        <a class="btn btn-sm btn-primary" href="{% url 'compliance:cs_create' client.pk %}"><i class="bi bi-plus-lg me-1"></i>Add service</a></span>{% endif %}</div>
+      {% if services %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Service</th><th>GSTIN</th><th>Due date rule</th><th>Assigned to</th><th>Reviewer</th><th>From – to</th><th class="pe-4"></th></tr></thead>
+        <tbody>
+        {% for s in services %}
+          <tr {% if not s.is_current %}class="text-muted"{% endif %}>
+            <td class="ps-4"><span class="fw-semibold">{{ s.service.name }}</span><div class="small text-muted">{{ s.service.get_category_display }} · {{ s.service.get_frequency_display }}</div></td>
+            <td class="mono small">{{ s.gst_registration.gstin|default:"—" }}</td>
+            <td class="small">{{ s.service.rule_text }}</td>
+            <td class="small">{% if s.assigned_to %}{{ s.assigned_to }}{% else %}<span class="rs-chip chip-amber">Not assigned</span>{% endif %}</td>
+            <td class="small">{{ s.reviewer|default:"—" }}</td>
+            <td class="small text-nowrap">{{ s.effective_from|date:"d-m-Y" }} – {% if s.effective_to %}{{ s.effective_to|date:"d-m-Y" }}{% else %}ongoing{% endif %}</td>
+            <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}
+              <a class="btn btn-sm btn-light" href="{% url 'compliance:cs_update' client.pk s.pk %}" title="Edit" aria-label="Edit {{ s.service.name }}"><i class="bi bi-pencil"></i></a>
+              <a class="btn btn-sm btn-light" href="{% url 'compliance:cs_delete' client.pk s.pk %}" title="Remove" aria-label="Remove {{ s.service.name }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No services yet</div><div>Use <b>Suggest services</b> to set up the usual returns for this {{ client.get_constitution_display }} in one step.</div></div>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ── Contacts ── #}
+  <div class="tab-pane fade {% if tab == 'contacts' %}show active{% endif %}" id="t-contacts" role="tabpanel">
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Contact persons</h2>
+        {% if user.can_edit_masters %}<a class="btn btn-sm btn-primary ms-auto" href="{% url 'clients:contact_create' client.pk %}"><i class="bi bi-plus-lg me-1"></i>Add contact</a>{% endif %}</div>
+      {% if contacts %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Name</th><th>Designation</th><th>Mobile</th><th>Email</th><th class="pe-4"></th></tr></thead>
+        <tbody>
+        {% for p in contacts %}
+          <tr>
+            <td class="ps-4 fw-semibold">{{ p.name }} {% if p.is_primary %}<span class="rs-chip chip-blue">Primary</span>{% endif %}</td>
+            <td class="small">{{ p.designation|default:"—" }}</td>
+            <td class="small">{% if p.mobile %}<a href="tel:{{ p.mobile }}">{{ p.mobile }}</a>{% else %}—{% endif %}</td>
+            <td class="small">{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% else %}—{% endif %}</td>
+            <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}
+              <a class="btn btn-sm btn-light" href="{% url 'clients:contact_update' client.pk p.pk %}" title="Edit" aria-label="Edit {{ p.name }}"><i class="bi bi-pencil"></i></a>
+              <a class="btn btn-sm btn-light" href="{% url 'clients:contact_delete' client.pk p.pk %}" title="Delete" aria-label="Delete {{ p.name }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No contact persons</div><div>Add the proprietor, directors or the client's accountant.</div></div>{% endif %}
+    </section>
+  </div>
+
+  {# ── DSC ── #}
+  <div class="tab-pane fade {% if tab == 'dsc' %}show active{% endif %}" id="t-dsc" role="tabpanel">
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Digital signatures</h2>
+        {% if user.can_edit_masters %}<a class="btn btn-sm btn-primary ms-auto" href="{% url 'clients:dsc_create' client.pk %}"><i class="bi bi-plus-lg me-1"></i>Add DSC</a>{% endif %}</div>
+      {% if dscs %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Holder</th><th>Class / purpose</th><th>Valid until</th><th>Custody</th><th>Status</th><th class="pe-4"></th></tr></thead>
+        <tbody>
+        {% for d in dscs %}
+          <tr>
+            <td class="ps-4 fw-semibold">{{ d.holder_name }}{% if d.holder_pan %}<div class="small text-muted mono">{{ d.holder_pan }}</div>{% endif %}</td>
+            <td class="small">{{ d.dsc_class }} · {{ d.purpose }}{% if d.issued_by %}<div class="text-muted">{{ d.issued_by }}</div>{% endif %}</td>
+            <td class="small">{{ d.valid_until|date:"d-m-Y" }}</td>
+            <td class="small">{{ d.get_custody_display }}{% if d.token_location %}<div class="text-muted">{{ d.token_location }}</div>{% endif %}</td>
+            <td><span class="rs-chip chip-{{ d.status.1 }}">{{ d.status.0 }}</span></td>
+            <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}
+              <a class="btn btn-sm btn-light" href="{% url 'clients:dsc_update' client.pk d.pk %}" title="Edit" aria-label="Edit DSC of {{ d.holder_name }}"><i class="bi bi-pencil"></i></a>
+              <a class="btn btn-sm btn-light" href="{% url 'clients:dsc_delete' client.pk d.pk %}" title="Delete" aria-label="Delete DSC of {{ d.holder_name }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No DSC recorded</div><div>Record each signatory's DSC to get expiry alerts.</div></div>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

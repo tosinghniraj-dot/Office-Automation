@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Clients</div>
+    <h1>Clients</h1>
+    <div class="sub">{{ total|inr }} client{{ total|pluralize }} match{{ total|pluralize:"es," }} the filters below</div>
+  </div>
+  <div class="ms-auto d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'clients:export' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-excel me-1 text-success"></i>Excel</a>
+    {% if user.can_edit_masters %}
+    <a class="btn btn-light" href="{% url 'clients:import' %}"><i class="bi bi-upload me-1"></i>Import</a>
+    <a class="btn btn-primary" href="{% url 'clients:create' %}"><i class="bi bi-plus-lg me-1"></i>Add client</a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="rs-card rs-card-pad mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-lg-4"><label class="form-label small" for="fq">Name, file no., PAN or GSTIN</label>
+      <input id="fq" name="q" value="{{ f.q }}" class="form-control" placeholder="e.g. Bikash or B13"></div>
+    <div class="col-6 col-lg-2"><label class="form-label small" for="fs">Status</label>
+      <select id="fs" name="status" class="form-select"><option value="">All</option>{% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label class="form-label small" for="fc">Constitution</label>
+      <select id="fc" name="constitution" class="form-select"><option value="">All</option>{% for v, l in constitutions %}<option value="{{ v }}" {% if f.constitution == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label class="form-label small" for="fg">Group</label>
+      <select id="fg" name="group" class="form-select"><option value="">All</option>{% for g in groups %}<option value="{{ g.pk }}" {% if f.group == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2 d-flex gap-2"><button class="btn btn-primary flex-grow-1">Filter</button><a class="btn btn-light" href="{% url 'clients:list' %}" title="Clear filters" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a></div>
+  </div>
+</form>
+
+<section class="rs-card overflow-hidden">
+  {% if clients %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">File No.</th><th>Client</th><th>Constitution</th><th>PAN</th><th class="text-center">GSTINs</th><th class="text-center">Services</th><th>Manager</th><th class="pe-4">Status</th></tr></thead>
+    <tbody>
+    {% for c in clients %}
+      <tr>
+        <td class="ps-4 fw-semibold">{{ c.file_no }}</td>
+        <td><a class="fw-semibold text-decoration-none" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% if c.group %}<div class="small text-muted">{{ c.group.name }}</div>{% endif %}</td>
+        <td class="small">{{ c.get_constitution_display }}</td>
+        <td class="mono small">{{ c.pan|default:"—" }}</td>
+        <td class="text-center tabular">{{ c.n_gstins|default:"—" }}</td>
+        <td class="text-center">{% if c.n_services %}<span class="tabular">{{ c.n_services }}</span>{% else %}<span class="rs-chip chip-amber">None</span>{% endif %}</td>
+        <td class="small">{{ c.manager|default:"—" }}</td>
+        <td class="pe-4"><span class="rs-chip {% if c.status == 'ACTIVE' %}chip-green{% elif c.status == 'PROSPECT' %}chip-blue{% else %}chip-grey{% endif %}">{{ c.get_status_display }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "includes/_pagination.html" %}
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No clients found</div>
+    <div>{% if f.q or f.constitution or f.group %}Try clearing the filters.{% elif user.can_edit_masters %}<a href="{% url 'clients:import' %}">Import the client list</a> or <a href="{% url 'clients:create' %}">add the first client</a>.{% else %}Ask a Manager to add clients.{% endif %}</div></div>
+  {% endif %}
+</section>
+{% endblock %}

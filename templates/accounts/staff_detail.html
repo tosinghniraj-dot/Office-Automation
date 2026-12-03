@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ member.full_name }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'accounts:list' %}">Staff</a> / {{ member.full_name }}</div>
+    <h1>{{ member.full_name }}</h1>
+    <div class="sub">{{ member.get_role_display }}{% if member.designation %} · {{ member.designation }}{% endif %} · {% if member.is_active %}<span class="rs-chip chip-green">Can sign in</span>{% else %}<span class="rs-chip chip-grey">No access</span>{% endif %}</div>
+  </div>
+  {% if user.can_manage_staff %}
+  <div class="ms-auto d-flex gap-2">
+    <a class="btn btn-light" href="{% url 'accounts:set_password' member.pk %}"><i class="bi bi-key me-1"></i>Set password</a>
+    <a class="btn btn-primary" href="{% url 'accounts:update' member.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>
+  </div>
+  {% elif member.pk == user.pk %}
+  <div class="ms-auto"><a class="btn btn-light" href="{% url 'accounts:password_change' %}"><i class="bi bi-key me-1"></i>Change my password</a></div>
+  {% endif %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="rs-card rs-card-pad h-100">
+      <h2 class="rs-card-title">Details</h2>
+      <dl class="kv mt-3">
+        <dt>Username</dt><dd>{{ member.username }}</dd>
+        <dt>Employee code</dt><dd>{{ member.employee_code|default:"—" }}</dd>
+        <dt>Email</dt><dd>{{ member.email|default:"—" }}</dd>
+        <dt>Mobile</dt><dd>{{ member.mobile|default:"—" }}</dd>
+        <dt>Reports to</dt><dd>{{ member.reports_to|default:"—" }}</dd>
+        <dt>Joined</dt><dd>{{ member.date_of_joining|date:"d-m-Y"|default:"—" }}</dd>
+        {% if member.date_of_leaving %}<dt>Left</dt><dd>{{ member.date_of_leaving|date:"d-m-Y" }}</dd>{% endif %}
+        <dt>Minimum daily hours</dt><dd>{{ member.min_daily_hours }}</dd>
+        {% if user.is_partner %}<dt>Cost per hour</dt><dd>{% if member.cost_rate_per_hour %}₹{{ member.cost_rate_per_hour|inr:2 }} <span class="small text-muted">(Partner only)</span>{% else %}—{% endif %}</dd>{% endif %}
+        <dt>Last sign-in</dt><dd>{{ member.last_login|date:"d-m-Y H:i"|default:"Never" }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <section class="rs-card overflow-hidden h-100">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Services assigned</h2><span class="rs-chip chip-grey">{{ services|length }}</span>
+        {% if review_services %}<span class="small text-muted ms-auto">Reviewer for {{ review_services }} more</span>{% endif %}</div>
+      {% if services %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th class="ps-4">Client</th><th class="pe-4">Service</th></tr></thead>
+        <tbody>{% for s in services %}<tr><td class="ps-4"><a class="text-decoration-none" href="{{ s.client.get_absolute_url }}?tab=services">{{ s.client.name }}</a> <span class="small text-muted">{{ s.client.file_no }}</span></td><td class="pe-4 small">{{ s }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="px-4 pb-3 small text-muted mb-0">No services assigned yet. Assign staff on each client's Services tab.</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

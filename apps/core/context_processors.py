@@ -1,0 +1,38 @@
+import logging
+
+from django.conf import settings
+from django.utils import timezone
+
+from apps.core.india import fy_label, fy_start_year
+
+log = logging.getLogger(__name__)
+
+
+def shell(request):
+    """Brand and navigation data for the app frame. Must never break a page, so errors are swallowed."""
+    data = {"app_version": settings.APP_VERSION}
+    try:
+        from apps.core.models import FirmProfile
+
+        firm = FirmProfile.get()
+        data["brand"] = {"name": firm.app_name, "firm": f"{firm.name}, {firm.description}", "firm_short": firm.name}
+    except Exception:  # pragma: no cover - only on a broken / unmigrated database
+        log.exception("Could not load firm profile")
+        data["brand"] = {"name": "Office Automation", "firm": "", "firm_short": ""}
+
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        nav = {
+            "initials": user.initials,
+            "role": "Administrator" if user.is_superuser and not user.role else user.get_role_display(),
+            "period": fy_label(fy_start_year(timezone.localdate())),
+            "dsc_alerts": 0,
+        }
+        try:
+            from apps.clients.models import DigitalSignature
+
+            nav["dsc_alerts"] = DigitalSignature.expiring(30).count()
+        except Exception:  # pragma: no cover
+            log.exception("Could not count DSC alerts")
+        data["nav"] = nav
+    return data

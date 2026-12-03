@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Staff{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Staff</div>
+    <h1>Staff</h1>
+    <div class="sub">{{ n_active }} active staff member{{ n_active|pluralize }} with a login. Roles decide who can change what.</div>
+  </div>
+  {% if user.can_manage_staff %}<div class="ms-auto"><a class="btn btn-primary" href="{% url 'accounts:create' %}"><i class="bi bi-person-plus me-1"></i>Add staff member</a></div>{% endif %}
+</div>
+<section class="rs-card overflow-hidden">
+  <div class="px-4 pt-3 pb-2 d-flex flex-wrap gap-2" role="group" aria-label="Show">
+    <a class="rs-filter {% if show == 'active' %}on{% endif %}" href="?show=active">Active</a>
+    <a class="rs-filter {% if show == 'left' %}on{% endif %}" href="?show=left">Left / no access</a>
+    <a class="rs-filter {% if show == 'all' %}on{% endif %}" href="?show=all">All</a>
+  </div>
+  {% if staff %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Name</th><th>Role</th><th>Code</th><th>Reports to</th><th>Mobile</th><th class="text-center">Clients</th><th class="pe-4">Access</th></tr></thead>
+    <tbody>
+    {% for m in staff %}
+      <tr>
+        <td class="ps-4"><a class="fw-semibold text-decoration-none d-flex align-items-center gap-2" href="{% url 'accounts:detail' m.pk %}"><span class="rs-avatar" style="width:30px;height:30px;font-size:12px">{{ m.initials }}</span>{{ m.full_name }}</a></td>
+        <td class="small">{{ m.get_role_display }}{% if m.designation %}<div class="text-muted">{{ m.designation }}</div>{% endif %}</td>
+        <td class="small">{{ m.employee_code|default:"—" }}</td>
+        <td class="small">{{ m.reports_to|default:"—" }}</td>
+        <td class="small">{{ m.mobile|default:"—" }}</td>
+        <td class="text-center tabular">{{ m.n_clients }}</td>
+        <td class="pe-4">{% if m.is_active %}<span class="rs-chip chip-green">Can sign in</span>{% else %}<span class="rs-chip chip-grey">No access</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No staff in this list</div></div>
+  {% endif %}
+</section>
+<div class="rs-card rs-card-pad mt-3">
+  <h2 class="rs-card-title">Who can do what</h2>
+  <div class="table-responsive mt-2"><table class="table table-sm mb-0 small">
+    <thead><tr><th>Role</th><th>See clients &amp; calendar</th><th>Add / edit clients, services, DSCs</th><th>Staff, firm settings, audit trail, delete clients</th></tr></thead>
+    <tbody>
+      <tr><td>Partner / Proprietor</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+      <tr><td>Manager</td><td>Yes</td><td>Yes</td><td>—</td></tr>
+      <tr><td>Senior Associate, Accountant, Article Assistant, Office Administration</td><td>Yes</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}
