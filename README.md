@@ -1,79 +1,92 @@
 # Office Automation — Niraj Singh & Co., Chartered Accountants
 
-The firm's own web application for running the CA office: clients, compliance due dates, staff, and later
-tasks, timesheets, billing and reports. It replaces MyTask **in phases**.
+The firm's own web application for running the CA office: clients, compliance due dates, staff, the work itself
+(tasks, In-Out register, allocation, timesheets), and later billing and reports. It replaces MyTask **in phases**.
 
 | Phase | Scope | Status |
 |---|---|---|
-| **1 – Masters** | Client master (GSTINs, contacts, DSCs), staff master with roles, service catalogue with due-date rules, compliance calendar, due-date extensions, Excel import/export, audit trail | **This release** |
-| 2 – Workflow | A task for every period of every client service, with status (pending → prepared → reviewed → filed), ARN / acknowledgement, documents, daily timesheets against tasks | Next |
-| 3 – Control | CEO daily / monthly report (replaces the MyTask PDF summary), staff productivity, missing timesheets, overdue alerts | |
-| 4 – Revenue | Fee master, GST invoices, receipts, outstanding ageing, client profitability (hours × cost rate vs fees) | |
-| 5 – Integration | MyTask history import, Tally export, client reminders by e-mail / WhatsApp | |
+| **1 – Masters** | Client master (GSTINs, contacts, DSCs), staff master with roles, service catalogue with due-date rules, compliance calendar, due-date extensions, Excel import/export, audit trail | Done |
+| **1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | **This release** |
+| **2 – Work engine** | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | **This release** |
+| 3 – Messages & control | Email (Gmail first; Outlook possible) and WhatsApp messages / templates to clients; SMS to staff only (after DLT); CEO daily / monthly report; test mode | Next |
+| 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
+| 5 – Integration | MyTask history import, Tally export | |
 
-## What Phase 1 does
+## Office decisions built in
 
-* **Clients** — file no. (same as MyTask, e.g. `M3`, `B13`), constitution, PAN/TAN/CIN/LLPIN, address, group, partner
-  and manager, tax-audit flag. Checks at entry:
-  * PAN format and **4th character against the constitution** (e.g. a `P` PAN cannot be a Pvt Ltd company);
-  * GSTIN format, **state code and check digit**, and that the PAN inside the GSTIN is the client's PAN;
-  * CIN only for companies, LLPIN only for LLPs; duplicate PAN blocked (except individual / proprietor files).
-* **GST registrations** — several per client, each with its scheme (Monthly / QRMP / Composition) and state.
-* **Contacts** and **DSC register** — expiry alerts at 30 days, custody and token location.
-* **Staff** — roles: Partner, Manager, Senior, Accountant, Article, Office Administration.
-  Partner: everything. Manager: add/edit clients, services, DSCs. Others: read only.
-  Cost per hour is visible to the Partner only.
-* **Service catalogue** — 32 default services (GST, income tax, TDS/TCS, ROC/MCA, audit, accounting, PF/ESI) with
-  their due-date rules, all editable. Includes GSTR-3B QRMP 22nd/24th by state, TDS March → 30 April, Q4 TDS return
-  → 31 May, MSME-1 half-yearly.
-* **Suggest services** — one click proposes the usual services for the client's constitution, TAN and GSTIN schemes.
-* **Compliance calendar** — month or next-7-days view of every due date, by staff / category / client, with Excel export.
-* **Due-date extensions** — record a CBIC / CBDT / MCA extension once (with notification reference, optionally for one
-  state) and every client's calendar uses it.
-* **Import** the client list from Excel / CSV (template provided; "check only" mode; rows with errors are listed).
-* **Audit trail** — every add / change / delete / import / sign-in with the person, time and old → new values.
+* **Runs on one office PC as the server**; other PCs and phones on the office network open it in a browser. It can
+  later be moved to a hosted web app (HTTPS required) without changing the program.
+* **Clients get email and WhatsApp only — never SMS** (SMS is too easily spoofed). SMS is reserved for staff updates
+  and stays off until DLT registration (TRAI TCCCPR, 2018) is decided.
+* Until Phase 3 sets up sending, **nothing goes to a client automatically**: reminders wait in the *Outbox*, where
+  staff can open them in WhatsApp / the mail program, send by hand and mark them sent.
 
-> **Due dates are defaults.** They follow the normal statutory dates. Verify the catalogue against the latest
-> notifications before relying on it — particularly income-tax items, as the Income-tax Act, 2025 applies from
-> 1 April 2026 — and record every extension on the *Due date extensions* page.
+## What Phase 2 does
 
-## Running it
+1. **Tasks are created automatically** (every minute, by the automation) for every active client service whose due
+   date falls within the next 45 days — from the *task start date* onwards, so years of old history are not created.
+   Work that needs nothing from the client (e.g. advance tax working) starts at *Data received*.
+2. **In-Out register is the trigger.** Recording "Sales register received from D1 by WhatsApp" moves the waiting
+   task(s) of the services that document is for to *Data received*, stops and cancels the reminders, queues an
+   acknowledgement to the client, and allocates the work. *Document types* decide which document moves which work.
+3. **Smart allocation, explained.** Each eligible staff member is scored on skill, availability (open work vs.
+   capacity over 14 days, less leave), "knows the client" and cost; the weights are in *Automation settings*. The
+   score and reason are shown on the task. A Partner / Manager can override with a reason — the task is then locked.
+   Recording **leave** moves the person's open, unlocked work to the next best person.
+4. **Stages:** Waiting for client data → Data received → In progress → Review → Completed (or Not required).
+   A task with a reviewer is completed by the reviewer; statutory returns need the **ARN / acknowledgement no.**
+5. **Time:** the service's standard minutes are logged automatically on completion; extra time by one tap
+   (15 / 30 / 45 / 60 / 90 min); other work on the timesheet. The **Partner approves and locks** time entries.
+6. **Reminders** on each service's reminder days (e.g. 7, 3, 1, 0 days before due), overdue reminders, and an
+   escalation to the Partner in charge after 3 days overdue. Per-client switch to stop reminders. No duplicates.
+7. **Due dates stay current:** an extension recorded later updates the open tasks.
+8. **Daily backup** of the database to `backups/` (last 30 kept).
+9. **Audit trail is tamper-evident:** each entry carries a SHA-256 hash of itself and the entry before it;
+   *Audit trail → Verify* proves nothing was edited or deleted behind the app.
 
-Requirements: Python 3.11+.
+> **Due dates are defaults.** Verify the catalogue against the latest notifications — particularly income-tax items,
+> as the Income-tax Act, 2025 applies from 1 April 2026 — and record every extension on *Due date extensions*.
+> **Professional tax** is installed switched off: set the rule for your state first.
+
+## Installing on the office server PC (Windows)
+
+Needs Python 3.12+ from python.org (tick **"Add python.exe to PATH"**) and internet once for installation.
+
+1. Copy the program folder to the PC, e.g. `D:\OfficeAutomation` (not inside OneDrive / Google Drive sync).
+2. Double-click `windows\install.bat` — creates `.venv`, installs packages, creates `config.env` (secret key) and the
+   database, and offers to create the Partner login.
+3. Double-click `windows\enable_lan_access.bat` once (asks for administrator permission; opens the port on
+   *private* networks only). Set the office network as **Private** in Windows settings.
+4. `windows\start.bat` starts the app and opens it. `windows\autostart_on.bat` starts it at sign-in.
+5. On any other PC / phone on the office Wi-Fi: open the address shown on **Connect devices** (QR code provided).
+
+Other scripts: `stop.bat`, `restart.bat` (after an update), `status.bat`, `backup_now.bat`, `autostart_off.bat`.
+Logs: `logs\server.log`.
+
+**Good practice for the server PC:** fixed IP address for it in the router; power plan "never sleep" in office hours;
+BitLocker on the drive (client data, CA Act confidentiality and DPDP Act, 2023); copy `backups\` to a pen drive or
+cloud folder weekly; keep `config.env` private.
+
+## Development
 
 ```bash
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# Development
-export DJANGO_DEBUG=1                                 # Windows: set DJANGO_DEBUG=1
-python manage.py migrate                              # also loads the service catalogue
+export DJANGO_DEBUG=1
+python manage.py migrate                              # also loads services, skills, document types
 python manage.py create_partner niraj --first-name Niraj --last-name Singh
 python manage.py runserver                            # http://127.0.0.1:8000
+python manage.py run_automation                       # one automation run (serve.py runs it every minute)
 ```
 
-Optional, on a **trial** database only: `python manage.py load_demo_data` adds 8 fictitious clients and 5 demo staff
-(it prints their password and refuses to run if clients already exist).
+On a **trial** database only: `python manage.py load_demo_data` adds 8 fictitious clients and 5 demo staff with
+skills (prints their password; refuses to run if clients exist).
 
-### Production (hosted web app)
+### Hosted web app (later)
 
-Set these environment variables, never commit them:
-
-| Variable | Example |
-|---|---|
-| `DJANGO_SECRET_KEY` | a long random string |
-| `DJANGO_ALLOWED_HOSTS` | `office.example.in` |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://office.example.in` |
-| `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | `postgres`, … (install `psycopg[binary]`) |
-
-```bash
-python manage.py migrate
-python manage.py collectstatic --noinput
-gunicorn config.wsgi --bind 0.0.0.0:8000
-```
-
-Serve it over **HTTPS** only (client data). Take a daily database backup. All fonts, Bootstrap and icons are bundled in
-`static/vendor`, so the app does not depend on outside CDNs.
+Set `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, and the `DB_*` variables for
+PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve over **HTTPS** only; run
+`python manage.py run_automation --loop` as one background process (only one). All fonts and icons are bundled.
 
 ## Tests
 
@@ -81,18 +94,20 @@ Serve it over **HTTPS** only (client data). Take a daily database backup. All fo
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-38 tests cover the identifier checks, the due-date rules for every kind of service, extensions, client import,
-role permissions, the audit trail, and that every page opens.
+57 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
+review / ARN / standard time, time approval lock, and that every page opens for the right roles.
 
 ## Layout
 
 ```
-config/            settings, URLs
-apps/core/         Indian identifiers & states (india.py), dashboard, search, audit trail, firm settings
-apps/accounts/     staff (User model with roles)
-apps/clients/      clients, GST registrations, contacts, DSCs, Excel/CSV import
-apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py), calendar
-templates/         pages (design: firm's standard Pro Dashboard UI)
-static/            theme.css, app.js, office.css, vendor/
+config/            settings (reads config.env on the office PC), URLs
+apps/core/         Indian identifiers (india.py), dashboard, search, audit trail, settings, connect-devices page
+apps/accounts/     staff (roles, skills, level, leave, lock-out)
+apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Excel/CSV import
+apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
+apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
+serve.py           office-PC server (waitress + automation thread)
+windows/           install / start / stop / autostart / firewall scripts
 tests/             automated tests
 ```

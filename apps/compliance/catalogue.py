@@ -84,6 +84,10 @@ SERVICES = [
      "ECR", "EPF Scheme, 1952", "15th of next month."),
     ("ESI", "ESI contribution", "LABOUR", "MONTHLY", "CLIENT", "", 1, 15, None, None, False, True,
      "ESI challan", "ESI (Central) Regulations", "15th of next month."),
+    ("PTAX", "Professional tax (employer)", "LABOUR", "MONTHLY", "CLIENT", "", 1, 31, None, None, False, True,
+     "PT return / challan", "State Professional Tax Act",
+     "STATE-SPECIFIC — the due date and periodicity differ by state. Set this rule for your state before "
+     "switching the service on (it is installed switched off)."),
 
     # ── As and when ──────────────────────────────────────────────────────────
     ("CMA", "CMA data / project report", "OTHER", "EVENT", "CLIENT", "", 1, 1, None, None, False, False,
@@ -116,3 +120,94 @@ def load_default_services(Service, update=False):
             obj.save()
             updated += 1
     return created, updated
+
+
+# ── Work defaults (Phase 2) ─────────────────────────────────────────────────
+# code: (standard minutes, skill, minimum level, client data needed?, reminder days, documents needed)
+SKILLS = ["GST", "Income Tax", "TDS / TCS", "ROC / MCA", "Audit", "Accounting", "Payroll / Labour"]
+_GST_DOCS = "Sales register / sales invoices\nPurchase register / purchase invoices\nCredit and debit notes"
+_ANNUAL = "30,15,7,3,0"
+WORK_DEFAULTS = {
+    "GSTR1_M": (45, "GST", 1, True, "7,3,1,0", "Sales register / sales invoices\nCredit and debit notes"),
+    "GSTR1_Q": (45, "GST", 1, True, "7,3,1,0", "Sales register / sales invoices\nCredit and debit notes"),
+    "GSTR3B_M": (60, "GST", 2, True, "7,3,1,0", _GST_DOCS),
+    "GSTR3B_Q": (60, "GST", 2, True, "7,3,1,0", _GST_DOCS),
+    "PMT06": (30, "GST", 1, True, "5,2,0", _GST_DOCS),
+    "CMP08": (30, "GST", 1, True, "7,3,0", "Sales register / sales invoices"),
+    "GSTR4": (90, "GST", 2, True, _ANNUAL, "Sales register / sales invoices\nPurchase register / purchase invoices"),
+    "GSTR9": (240, "GST", 3, True, _ANNUAL, "Trial balance / books of account\nSales register / sales invoices\nPurchase register / purchase invoices"),
+    "GSTR9C": (300, "GST", 4, False, "", "Trial balance / books of account"),
+    "ADV_TAX": (45, "Income Tax", 3, False, "", "Trial balance / books of account"),
+    "ITR_NA": (120, "Income Tax", 2, True, _ANNUAL, "Bank statement\nInvestment and deduction proofs\nForm 16 / income details"),
+    "TAR": (600, "Audit", 4, True, _ANNUAL, "Trial balance / books of account\nBank statement"),
+    "ITR_AUDIT": (180, "Income Tax", 3, False, "", "Trial balance / books of account"),
+    "ITR_TP": (240, "Income Tax", 4, False, "", "Trial balance / books of account"),
+    "TDS_PAY": (30, "TDS / TCS", 1, True, "3,1,0", "Salary / payroll data\nPayments liable to TDS (vendor bills)"),
+    "TDS_24Q": (90, "TDS / TCS", 2, True, "10,5,2,0", "Salary / payroll data"),
+    "TDS_26Q": (90, "TDS / TCS", 2, True, "10,5,2,0", "Payments liable to TDS (vendor bills)"),
+    "TCS_RET": (60, "TDS / TCS", 2, True, "10,5,2,0", "TCS collection details"),
+    "TDS_CERT_SAL": (60, "TDS / TCS", 1, False, "", ""),
+    "AOC4": (90, "ROC / MCA", 3, False, "", "Signed financial statements and AGM details"),
+    "MGT7": (90, "ROC / MCA", 3, True, "15,7,3,0", "Director / partner / shareholder details"),
+    "DPT3": (60, "ROC / MCA", 2, True, "15,7,3,0", "Loan and deposit details"),
+    "MSME1": (45, "ROC / MCA", 2, True, "10,5,2,0", "MSME vendor dues statement"),
+    "LLP11": (45, "ROC / MCA", 2, True, "15,7,3,0", "Director / partner / shareholder details"),
+    "LLP8": (60, "ROC / MCA", 2, False, "", "Signed financial statements and AGM details"),
+    "STAT_AUDIT": (1200, "Audit", 4, True, _ANNUAL, "Trial balance / books of account\nBank statement"),
+    "ACC_FIN": (600, "Accounting", 3, True, _ANNUAL, "Trial balance / books of account\nBank statement"),
+    "ACC_M": (240, "Accounting", 1, True, "5,2,0", "Bank statement\nSales register / sales invoices\nPurchase register / purchase invoices"),
+    "PF": (30, "Payroll / Labour", 1, True, "3,1,0", "Salary / payroll data"),
+    "ESI": (30, "Payroll / Labour", 1, True, "3,1,0", "Salary / payroll data"),
+    "PTAX": (30, "Payroll / Labour", 1, True, "3,1,0", "Salary / payroll data"),
+    "CMA": (480, "Accounting", 3, True, "", "Trial balance / books of account\nBank statement"),
+    "CERT": (60, "Audit", 3, True, "", ""),
+}
+
+# Documents clients send, and the work each one moves forward (In-Out register)
+DOCUMENT_TYPES = [
+    ("Sales register / sales invoices", ["GSTR1_M", "GSTR1_Q", "GSTR3B_M", "GSTR3B_Q", "PMT06", "CMP08", "GSTR4", "ACC_M"]),
+    ("Purchase register / purchase invoices", ["GSTR3B_M", "GSTR3B_Q", "PMT06", "GSTR4", "ACC_M"]),
+    ("Credit and debit notes", ["GSTR1_M", "GSTR1_Q"]),
+    ("Bank statement", ["ACC_M", "ACC_FIN", "ITR_NA", "TAR", "STAT_AUDIT", "CMA"]),
+    ("Salary / payroll data", ["TDS_PAY", "TDS_24Q", "PF", "ESI", "PTAX"]),
+    ("Payments liable to TDS (vendor bills)", ["TDS_PAY", "TDS_26Q"]),
+    ("TCS collection details", ["TCS_RET"]),
+    ("Trial balance / books of account", ["ACC_FIN", "TAR", "STAT_AUDIT", "GSTR9", "CMA"]),
+    ("Investment and deduction proofs", ["ITR_NA"]),
+    ("Form 16 / income details", ["ITR_NA"]),
+    ("Director / partner / shareholder details", ["MGT7", "LLP11"]),
+    ("Loan and deposit details", ["DPT3"]),
+    ("MSME vendor dues statement", ["MSME1"]),
+    ("Signed financial statements and AGM details", ["AOC4", "LLP8"]),
+    ("Other documents / correspondence", []),
+]
+
+
+def apply_work_defaults(Service, Skill):
+    """Fill the Phase 2 work fields of the default services. Services whose work fields the office has
+    already changed are left alone (only rows still at the field defaults are filled)."""
+    skills = {name: Skill.objects.get_or_create(name=name)[0] for name in SKILLS}
+    n = 0
+    for code, (minutes, skill, level, data, days, docs) in WORK_DEFAULTS.items():
+        svc = Service.objects.filter(code=code).first()
+        if svc is None or svc.required_skill_id or svc.documents_needed or svc.standard_minutes != 60:
+            continue
+        svc.standard_minutes = minutes
+        svc.required_skill = skills[skill]
+        svc.min_level = level
+        svc.data_needed_from_client = data
+        svc.reminder_days = days
+        svc.documents_needed = docs
+        svc.save()
+        n += 1
+    return n
+
+
+def load_document_types(DocumentType, Service):
+    n = 0
+    for order, (name, codes) in enumerate(DOCUMENT_TYPES, start=1):
+        dt, created = DocumentType.objects.get_or_create(name=name, defaults={"order": order * 10})
+        if created:
+            dt.services.set(Service.objects.filter(code__in=codes))
+            n += 1
+    return n

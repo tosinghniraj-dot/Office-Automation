@@ -15,7 +15,9 @@
     <h1>{{ greeting }}, {{ user.first_name|default:user.username }}</h1>
     <p>{{ summary }}</p>
     <div class="d-flex flex-wrap gap-2 mt-3">
-      <a href="{% url 'compliance:calendar' %}?view=week" class="btn btn-primary"><i class="bi bi-calendar-week me-1"></i>This week's due dates</a>
+      <a href="{% url 'work:my' %}" class="btn btn-primary"><i class="bi bi-kanban me-1"></i>My work</a>
+      <a href="{% url 'work:inout_create' %}" class="btn btn-light"><i class="bi bi-box-arrow-in-down me-1"></i>Record data received</a>
+      <a href="{% url 'compliance:calendar' %}?view=week" class="btn btn-light"><i class="bi bi-calendar-week me-1"></i>This week's due dates</a>
       {% if user.can_edit_masters %}<a href="{% url 'clients:create' %}" class="btn btn-light"><i class="bi bi-plus-lg me-1"></i>Add client</a>{% endif %}
       {% if user.can_edit_masters %}
         {% if mine %}<a href="?scope=all" class="btn btn-outline-light">Show all staff</a>{% else %}<a href="?scope=mine" class="btn btn-outline-light">Show only my work</a>{% endif %}
@@ -35,6 +37,36 @@
   </div>
   {% endfor %}
 </section>
+
+<section class="rs-card rs-card-pad mb-4" aria-label="Work by stage">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h2 class="rs-card-title mb-0">{% if mine %}My work{% else %}Office work{% endif %} by stage</h2>
+    <span class="small text-muted">click a stage to open the list</span>
+    {% if user.can_edit_masters %}<span class="ms-auto small text-muted">Automation: {% if cfg.automation_enabled %}on{% else %}<b class="text-danger">off</b>{% endif %}{% if cfg.last_automation_run %} · last run {{ cfg.last_automation_run|date:"d-m H:i" }}{% endif %}</span>{% endif %}
+  </div>
+  <div class="row g-2">
+    {% for code, label, tone, n in stage_cards %}
+    <div class="col-6 col-md-4 col-xl"><a class="rs-stage text-decoration-none" style="background: var(--rs-{{ tone }}-soft)" href="{% url 'work:tasks' %}?stage={{ code }}{% if mine %}&staff=me{% endif %}">
+      <span class="fs-3 fw-bold tabular" style="color: var(--rs-{{ tone }}-dark, var(--rs-ink))">{{ n }}</span><span class="small">{{ label }}</span></a></div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if team %}
+<section class="rs-card rs-card-pad mb-4" aria-label="Team load">
+  <div class="d-flex align-items-center gap-2 mb-3"><h2 class="rs-card-title mb-0">Team load</h2><span class="small text-muted">open tasks per person</span>
+    <a class="ms-auto small" href="{% url 'work:leave' %}">Staff leave</a></div>
+  <div class="d-flex flex-column gap-2">
+  {% for r in team %}
+    <a class="d-grid align-items-center gap-3 text-decoration-none text-reset" style="grid-template-columns: minmax(140px, 1.2fr) minmax(0, 3fr) 110px" href="{% url 'work:tasks' %}?staff={% if r.user %}{{ r.user.pk }}{% else %}none{% endif %}">
+      <span class="small fw-semibold">{% if r.user %}{{ r.user }}{% else %}Not allocated{% endif %}{% if r.leave %} <span class="rs-chip chip-amber">On leave</span>{% endif %}</span>
+      <span class="rs-bar" style="height:10px"><span style="width: {{ r.pct }}%; background: var(--rs-{% if r.user %}blue{% else %}amber{% endif %})"></span></span>
+      <span class="small text-end tabular">{{ r.open }}{% if r.late %} · <span class="text-danger">{{ r.late }} late</span>{% endif %}</span>
+    </a>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 {% if user.can_edit_masters %}
 <section class="row g-3 mb-4" aria-label="Quick actions">
@@ -61,7 +93,7 @@
             <td class="ps-4 text-nowrap"><b>{{ it.due_date|date:"d M" }}</b><br><span class="rs-chip chip-{{ it|days_left_tone:today }}">{{ it|days_left_words:today }}</span></td>
             <td><a href="{{ it.client.get_absolute_url }}?tab=services" class="fw-semibold text-decoration-none">{{ it.client.name }}</a><div class="small text-muted">{{ it.client.file_no }}{% if it.client_service.gst_registration %} · <span class="mono">{{ it.client_service.gst_registration.gstin }}</span>{% endif %}</div></td>
             <td>{{ it.service.name }}<div class="small text-muted">{{ it.period.label }}{% if it.extension %} · <span class="text-success">extended</span>{% endif %}</div></td>
-            <td class="pe-4">{% if it.client_service.assigned_to %}{{ it.client_service.assigned_to }}{% else %}<span class="rs-chip chip-amber">Not assigned</span>{% endif %}</td>
+            <td class="pe-4">{% if it.task %}<a class="text-decoration-none" href="{{ it.task.get_absolute_url }}">{{ it.task.assigned_to|default:"Not allocated" }}</a><div><span class="rs-chip chip-{{ it.task.tone }}">{{ it.task.get_stage_display }}</span></div>{% elif it.client_service.assigned_to %}{{ it.client_service.assigned_to }}{% else %}<span class="rs-chip chip-amber">Not assigned</span>{% endif %}</td>
           </tr>
         {% endfor %}
         </tbody>

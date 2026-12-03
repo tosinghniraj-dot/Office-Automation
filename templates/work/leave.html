@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Staff leave{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Staff leave</div>
+    <h1>Staff leave</h1>
+    <div class="sub">Recording leave moves the person's open work due before they return (plus 3 days) to the next best staff member. Tasks allocated by a Partner override are left for you to decide.</div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-5">
+    <form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+      <h2 class="rs-card-title">Record leave</h2>
+      {% include "includes/_form.html" %}
+      <button class="btn btn-primary mt-3"><i class="bi bi-check-lg me-1"></i>Save and re-allocate</button>
+    </form>
+  </div>
+  <div class="col-xl-7">
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Current and recent leave</h2></div>
+      {% if leaves %}
+      <div class="table-responsive"><table class="table align-middle mb-0"><tbody>
+      {% for lv in leaves %}
+        <tr><td class="ps-4 fw-semibold">{{ lv.user }}</td>
+          <td class="small">{{ lv.start|date:"d-m-Y" }} to {{ lv.end|date:"d-m-Y" }}{% if lv.start <= today and lv.end >= today %} <span class="rs-chip chip-amber">On leave</span>{% endif %}{% if lv.reason %}<div class="text-muted">{{ lv.reason }}</div>{% endif %}</td>
+          <td class="pe-4 text-end"><form method="post" action="{% url 'work:leave_delete' lv.pk %}">{% csrf_token %}<button class="btn btn-sm btn-light" aria-label="Remove leave"><i class="bi bi-trash text-danger"></i></button></form></td></tr>
+      {% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="px-4 pb-3 small text-muted mb-0">No leave recorded.</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

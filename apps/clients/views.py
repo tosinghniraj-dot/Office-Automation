@@ -11,9 +11,11 @@ from django.utils import timezone
 from django.views.generic import DetailView
 
 from apps.accounts.models import User
-from apps.clients.forms import ClientForm, ClientImportForm, ContactForm, DSCForm, GSTRegistrationForm
+from apps.clients.forms import ClientForm, ClientImportForm, ContactForm, CustomFieldForm, DSCForm, GSTRegistrationForm
 from apps.clients.importer import import_clients, template_workbook
-from apps.clients.models import Client, ClientContact, ClientGroup, Constitution, DigitalSignature, GSTRegistration
+from apps.clients.models import (
+    Client, ClientContact, ClientGroup, Constitution, CustomField, DigitalSignature, GSTRegistration,
+)
 from apps.core import audit
 from apps.core.models import ActivityLog
 from apps.core.permissions import MasterEditorRequired
@@ -115,6 +117,10 @@ class ClientDetail(DetailView):
             )[:10],
             tab=self.request.GET.get("tab", "overview"),
             today=today,
+            custom_values=[(cf.label, cf.display((c.custom_data or {}).get(cf.key)))
+                           for cf in CustomField.objects.filter(is_active=True)],
+            tasks=c.tasks.select_related("service", "assigned_to").order_by("-due_date")[:25],
+            inout=c.inout.select_related("document_type", "recorded_by")[:15],
         )
         return ctx
 
@@ -264,3 +270,30 @@ def import_template(request):
     resp["Content-Disposition"] = 'attachment; filename="Client_Import_Template.xlsx"'
     template_workbook().save(resp)
     return resp
+
+
+# ── Custom client fields (data, not code) ────────────────────────────────────
+
+def custom_field_list(request):
+    return render(request, "clients/custom_fields.html", {"fields": CustomField.objects.all()})
+
+
+class CustomFieldCreate(MasterEditorRequired, AuditCreateView):
+    model = CustomField
+    form_class = CustomFieldForm
+    template_name = "work/simple_form.html"
+    success_url = "/clients/custom-fields/"
+    extra_context = {"title": "New client field", "crumb": ("Client fields", "/clients/custom-fields/")}
+
+
+class CustomFieldUpdate(MasterEditorRequired, AuditUpdateView):
+    model = CustomField
+    form_class = CustomFieldForm
+    template_name = "work/simple_form.html"
+    success_url = "/clients/custom-fields/"
+    extra_context = {"title": "Edit client field", "crumb": ("Client fields", "/clients/custom-fields/")}
+
+
+class CustomFieldDelete(MasterEditorRequired, AuditDeleteView):
+    model = CustomField
+    success_url = "/clients/custom-fields/"

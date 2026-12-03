@@ -62,6 +62,19 @@ class Service(models.Model):
         help_text="GSTR-3B (QRMP): 22nd for Group A states, 24th for Group B states.",
     )
     description = models.TextField(blank=True)
+    # Work and reminders (Phase 1.5 / 2)
+    standard_minutes = models.PositiveIntegerField(
+        default=60, help_text="Normal time to do this work once, in minutes. Logged automatically on completion.")
+    documents_needed = models.TextField(blank=True, help_text="One document per line, e.g. Sales register")
+    reminder_days = models.CharField(
+        max_length=30, default="7,3,1,0", blank=True,
+        help_text="Days before the due date on which the client is reminded for data, e.g. 7,3,1,0. Blank = no reminders.")
+    data_needed_from_client = models.BooleanField(
+        default=True, help_text="Untick if the office can start without waiting for client data (e.g. advance tax working).")
+    required_skill = models.ForeignKey(
+        "accounts.Skill", null=True, blank=True, on_delete=models.SET_NULL, related_name="services")
+    min_level = models.PositiveSmallIntegerField("Minimum staff level", default=1)
+    is_billable = models.BooleanField(default=True, help_text="Time on this work can be billed (hourly clients).")
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveSmallIntegerField(default=100)
 
@@ -74,6 +87,19 @@ class Service(models.Model):
     @property
     def scheme_list(self):
         return [s.strip().upper() for s in self.gst_schemes.split(",") if s.strip()]
+
+    @property
+    def reminder_day_list(self):
+        out = []
+        for part in (self.reminder_days or "").split(","):
+            part = part.strip()
+            if part.isdigit():
+                out.append(int(part))
+        return sorted(set(out), reverse=True)
+
+    @property
+    def document_list(self):
+        return [d.strip() for d in (self.documents_needed or "").splitlines() if d.strip()]
 
     @property
     def rule_text(self):
@@ -103,6 +129,11 @@ class Service(models.Model):
             errors["year_end_due_day"] = "Day must be between 1 and 31."
         if (self.year_end_month_offset is None) != (self.year_end_due_day is None):
             errors["year_end_due_day"] = "Fill both year-end fields, or neither."
+        bad = [p for p in (self.reminder_days or "").split(",") if p.strip() and not p.strip().isdigit()]
+        if bad:
+            errors["reminder_days"] = "Use whole numbers of days separated by commas, e.g. 7,3,1,0."
+        if not 1 <= self.min_level <= 5:
+            errors["min_level"] = "Level must be 1 to 5."
         if self.level == self.Level.GSTIN and not self.scheme_list:
             errors["gst_schemes"] = "Name at least one GST scheme for a GSTIN-level service."
         if errors:

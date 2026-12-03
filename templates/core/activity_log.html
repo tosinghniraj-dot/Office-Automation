@@ -2,7 +2,8 @@
 {% block title %}Audit trail{% endblock %}
 {% block content %}
 <div class="rs-page-head"><div><div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Audit trail</div>
-  <h1>Audit trail</h1><div class="sub">Every addition, change, deletion, import and sign-in, with the person and time. Entries cannot be edited or deleted.</div></div></div>
+  <h1>Audit trail</h1><div class="sub">Every addition, change, deletion, import and sign-in, with the person and time. Entries cannot be edited or deleted, and each entry is sealed with a hash of the one before it — "Verify" proves nothing was altered behind the app.</div></div>
+  <form class="ms-auto" method="get" action="{% url 'verify_chain' %}"><button class="btn btn-light"><i class="bi bi-shield-check me-1"></i>Verify audit trail</button></form></div>
 <form class="rs-card rs-card-pad mb-3" method="get"><div class="row g-2 align-items-end">
   <div class="col-md-3"><label class="form-label small" for="fu">Person</label><select id="fu" name="user" class="form-select"><option value="">Everyone</option>{% for u in users %}<option value="{{ u.pk }}" {% if f.user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
   <div class="col-md-3"><label class="form-label small" for="fa">Action</label><select id="fa" name="action" class="form-select"><option value="">All</option>{% for v, l in actions %}<option value="{{ v }}" {% if f.action == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>

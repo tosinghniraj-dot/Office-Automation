@@ -34,5 +34,15 @@ def shell(request):
             nav["dsc_alerts"] = DigitalSignature.expiring(30).count()
         except Exception:  # pragma: no cover
             log.exception("Could not count DSC alerts")
+        try:
+            from apps.work.models import OPEN_STAGES, OutgoingMessage, Task, TimeEntry
+
+            nav["my_open"] = Task.objects.filter(assigned_to=user, stage__in=OPEN_STAGES[1:]).count()
+            if user.can_edit_masters:
+                nav["held"] = OutgoingMessage.objects.filter(status=OutgoingMessage.Status.HELD).count()
+            if user.is_partner:
+                nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
+        except Exception:  # pragma: no cover
+            log.exception("Could not count work items")
         data["nav"] = nav
     return data

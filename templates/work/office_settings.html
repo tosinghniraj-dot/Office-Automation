@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Automation settings{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Automation settings</div>
+    <h1>Automation settings</h1>
+    <div class="sub">The rules of the work engine. Everything here can be changed without changing the program.</div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+      <div class="rs-section-title">Tasks</div>
+      <div class="row g-3 mb-4">{% for name in "automation_enabled task_start_date task_horizon_days server_port"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="rs-section-title">Allocation weights</div>
+      <p class="small text-muted">How much each factor counts when the automation chooses who does a task. Only the proportion matters (35 / 30 / 25 / 10 is the same as 7 / 6 / 5 / 2).</p>
+      <div class="row g-3 mb-2">{% for name in "weight_skill weight_availability weight_affinity weight_cost"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="border-top pt-3 mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button></div>
+    </form>
+  </div>
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Automation status</h2>
+      <dl class="kv mt-3">
+        <dt>Switched</dt><dd>{% if cfg.automation_enabled %}<span class="rs-chip chip-green">On</span>{% else %}<span class="rs-chip chip-red">Off</span>{% endif %}</dd>
+        <dt>Last run</dt><dd>{{ cfg.last_automation_run|date:"d-m-Y H:i"|default:"Never" }}<div class="small text-muted">{{ cfg.last_automation_summary }}</div></dd>
+        <dt>Last backup</dt><dd>{{ cfg.last_backup_on|date:"d-m-Y"|default:"None yet" }}<div class="small text-muted">Daily copy in the <span class="mono">backups</span> folder; last 30 kept. Copy it to a pen drive or cloud folder weekly.</div></dd>
+        <dt>Held messages</dt><dd><a href="{% url 'work:outbox' %}">{{ held }}</a></dd>
+      </dl>
+      <form method="post" action="{% url 'work:run_automation' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-light w-100"><i class="bi bi-arrow-repeat me-1"></i>Run automation now</button></form>
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Messages policy</h2>
+      <ul class="ps-3 mb-0">
+        <li>Clients: email and WhatsApp only. No SMS to clients.</li>
+        <li>Staff: SMS reserved for staff updates (on hold; DLT registration needed before use).</li>
+        <li>Every client reminder can be switched off per client.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

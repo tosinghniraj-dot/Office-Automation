@@ -36,7 +36,7 @@ class AccessTests(TestCase):
         self.client.force_login(self.manager)
         r = self.client.post(reverse("clients:create"), {
             "file_no": "b13", "name": "Bikash Test Enterprises", "constitution": "PROPRIETORSHIP",
-            "status": "ACTIVE", "pan": "abcpb1234k",
+            "status": "ACTIVE", "pan": "abcpb1234k", "billing_basis": "RETAINER", "reminders_enabled": "on",
         })
         self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["form"].errors)
         c = Client.objects.get(file_no="B13")
@@ -50,7 +50,7 @@ class AccessTests(TestCase):
     def test_update_writes_changes_to_audit_trail(self):
         self.client.force_login(self.partner)
         data = {"file_no": "M3", "name": "Maa Test Traders (renamed)", "constitution": "PROPRIETORSHIP",
-                "status": "ACTIVE", "pan": "ABCPE1234F"}
+                "status": "ACTIVE", "pan": "ABCPE1234F", "billing_basis": "RETAINER", "reminders_enabled": "on"}
         self.client.post(reverse("clients:update", args=[self.c.pk]), data)
         log = ActivityLog.objects.get(action="UPDATE")
         self.assertEqual(log.changes["name"], ["Maa Test Traders", "Maa Test Traders (renamed)"])
@@ -66,7 +66,7 @@ class AccessTests(TestCase):
     def test_partner_creates_staff(self):
         self.client.force_login(self.partner)
         r = self.client.post(reverse("accounts:create"), {
-            "first_name": "Komal", "last_name": "Test", "username": "komal", "role": "ACCOUNTANT",
+            "first_name": "Komal", "last_name": "Test", "username": "komal", "role": "ACCOUNTANT", "level": "2",
             "min_daily_hours": "7", "password1": "Komal#2026x", "password2": "Komal#2026x",
         })
         self.assertEqual(r.status_code, 302)
@@ -75,7 +75,7 @@ class AccessTests(TestCase):
     def test_partner_cannot_lock_self_out(self):
         self.client.force_login(self.partner)
         r = self.client.post(reverse("accounts:update", args=[self.partner.pk]), {
-            "first_name": "P", "username": "partner", "role": "PARTNER", "min_daily_hours": "7",
+            "first_name": "P", "username": "partner", "role": "PARTNER", "level": "5", "min_daily_hours": "7",
         })
         self.assertEqual(r.status_code, 200)
         self.partner.refresh_from_db()
@@ -144,3 +144,30 @@ class PagesRenderTests(TestCase):
         })
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "already set up")
+
+
+class LoginSecurityTests(TestCase):
+    def setUp(self):
+        self.u = h.user("komal")
+
+    def test_lockout_after_five_wrong_passwords(self):
+        url = reverse("login")
+        for _ in range(5):
+            self.client.post(url, {"username": "komal", "password": "wrong-one"})
+        self.u.refresh_from_db()
+        self.assertIsNotNone(self.u.locked_until)
+        # even the right password is refused while locked
+        r = self.client.post(url, {"username": "Komal", "password": "Str0ng-pass!"})
+        self.assertContains(r, "locked")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        # after the lock expires, the right password works and the counter resets
+        type(self.u).objects.filter(pk=self.u.pk).update(locked_until=timezone.now() - timedelta(minutes=1))
+        r = self.client.post(url, {"username": "komal", "password": "Str0ng-pass!"})
+        self.assertEqual(r.status_code, 302)
+        self.u.refresh_from_db()
+        self.assertIsNone(self.u.locked_until)
+
+    def test_security_headers(self):
+        r = self.client.get(reverse("login"))
+        self.assertIn("script-src 'self'", r["Content-Security-Policy"])
+        self.assertNotIn("<script>", r.content.decode())

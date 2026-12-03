@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ task.service.name }} – {{ task.client.name }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'work:tasks' %}">Tasks</a> / #{{ task.pk }}</div>
+    <h1>{{ task.service.name }} · {{ task.period_label }}</h1>
+    <div class="sub"><a href="{{ task.client.get_absolute_url }}?tab=work">{{ task.client.name }}</a> · {{ task.client.file_no }}{% if task.gst_registration %} · <span class="mono">{{ task.gst_registration.gstin }}</span>{% endif %}
+      · <span class="rs-chip chip-{{ task.tone }}">{{ task.get_stage_display }}</span></div>
+  </div>
+</div>
+
+<div class="rs-steps mb-3" aria-label="Progress">
+  {% with s=task.stage %}
+  <span class="{% if s == 'WAITING' %}now{% elif s != 'NOT_REQUIRED' %}done{% endif %}">1 · Waiting for data</span>
+  <span class="{% if s == 'RECEIVED' %}now{% elif s in 'IN_PROGRESS REVIEW COMPLETED' %}done{% endif %}">2 · Data received</span>
+  <span class="{% if s == 'IN_PROGRESS' %}now{% elif s in 'REVIEW COMPLETED' %}done{% endif %}">3 · In progress</span>
+  <span class="{% if s == 'REVIEW' %}now{% elif s == 'COMPLETED' %}done{% endif %}">4 · Review</span>
+  <span class="{% if s == 'COMPLETED' %}done{% endif %}">5 · Completed</span>
+  {% endwith %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8 d-flex flex-column gap-3">
+    {# ── What to do next ── #}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Next step</h2>
+      {% if task.stage == 'WAITING' %}
+        <p class="small mb-2">Waiting for the client. Record the documents in the <a href="{% url 'work:inout_create' %}?client={{ task.client.pk }}">In-Out register</a> when they arrive — that moves this task forward and stops reminders.</p>
+        {% if can_work %}<div class="d-flex flex-wrap gap-2">
+          <form method="post" action="{% url 'work:task_action' task.pk %}">{% csrf_token %}<button class="btn btn-light" name="action" value="received"><i class="bi bi-box-arrow-in-down me-1"></i>Mark data received</button></form>
+          <form method="post" action="{% url 'work:task_action' task.pk %}">{% csrf_token %}<button class="btn btn-primary" name="action" value="start"><i class="bi bi-play-fill me-1"></i>Start anyway (office has the data)</button></form></div>{% endif %}
+      {% elif task.stage == 'RECEIVED' %}
+        <p class="small mb-2">The data is in. Start when you take it up.</p>
+        {% if can_work %}<form method="post" action="{% url 'work:task_action' task.pk %}">{% csrf_token %}<button class="btn btn-primary" name="action" value="start"><i class="bi bi-play-fill me-1"></i>Start work</button></form>{% endif %}
+      {% elif task.stage == 'IN_PROGRESS' %}
+        {% if can_work %}
+        {% if needs_review %}
+        <form method="post" action="{% url 'work:task_action' task.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+          <div class="col-md-9"><label class="form-label small" for="rn">Note for the reviewer (optional)</label><input id="rn" class="form-control" name="note" maxlength="200"></div>
+          <div class="col-md-3 d-grid"><button class="btn btn-primary" name="action" value="review"><i class="bi bi-send me-1"></i>Send to {{ task.reviewer.first_name|default:task.reviewer }}</button></div></form>
+        {% else %}
+        {% include "work/_complete_form.html" %}
+        {% endif %}
+        {% else %}<p class="small text-muted mb-0">{{ task.assigned_to|default:"Nobody" }} is working on this.</p>{% endif %}
+      {% elif task.stage == 'REVIEW' %}
+        {% if can_review %}
+        {% include "work/_complete_form.html" %}
+        <form method="post" action="{% url 'work:task_action' task.pk %}" class="row g-2 align-items-end mt-2">{% csrf_token %}
+          <div class="col-md-9"><label class="form-label small" for="ret">Or return for correction — what needs fixing</label><input id="ret" class="form-control" name="note" maxlength="200"></div>
+          <div class="col-md-3 d-grid"><button class="btn btn-outline-secondary" name="action" value="return"><i class="bi bi-arrow-return-left me-1"></i>Return</button></div></form>
+        {% else %}<p class="small text-muted mb-0">With {{ task.reviewer|default:"the reviewer" }} for review since {{ task.sent_for_review_at|date:"d-m-Y H:i" }}.</p>{% endif %}
+      {% elif task.stage == 'COMPLETED' %}
+        <p class="mb-0"><i class="bi bi-check-circle-fill text-success me-1"></i>Completed on {{ task.completed_at|date:"d-m-Y H:i" }} by {{ task.completed_by|default:"—" }}{% if task.filing_reference %} · ARN <span class="mono">{{ task.filing_reference }}</span> filed {{ task.filed_on|date:"d-m-Y" }}{% endif %}.</p>
+      {% else %}
+        <p class="mb-0 text-muted">Marked as not required.</p>
+      {% endif %}
+    </section>
+
+    {% if task.is_open and can_work %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Extra time</h2>
+      <p class="small text-muted mb-2">Standard time ({{ task.service.standard_minutes|hm }}) is logged automatically on completion. Tap to add time beyond that — corrections, client queries, re-work.</p>
+      <form method="post" action="{% url 'work:task_action' task.pk %}" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}
+        <input type="hidden" name="action" value="extra">
+        {% for m in taps %}<button class="btn btn-sm btn-light" name="minutes" value="{{ m }}">+ {{ m|hm }}</button>{% endfor %}
+        <input class="form-control form-control-sm" style="max-width: 260px" name="note" placeholder="What was the extra work? (optional)" maxlength="200" aria-label="Description of the extra work">
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">History</h2></div>
+      {% for e in events %}
+      <div class="px-4 py-2 border-top small d-flex gap-3"><span class="text-muted text-nowrap">{{ e.at|date:"d-m-Y H:i" }}</span><span>{{ e.text }}{% if e.user %} <span class="text-muted">— {{ e.user }}</span>{% endif %}</span></div>
+      {% endfor %}
+    </section>
+
+    {% if messages_out %}
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Messages to the client</h2></div>
+      {% for m in messages_out %}
+      <div class="px-4 py-2 border-top small"><span class="rs-chip chip-grey">{{ m.get_channel_display }}</span> {{ m.subject }}
+        <span class="text-muted"> · {{ m.created_at|date:"d-m-Y" }} · {{ m.get_status_display }}{% if m.cancel_reason %} ({{ m.cancel_reason }}){% endif %}</span></div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Details</h2>
+      <dl class="kv mt-3">
+        <dt>Due date</dt><dd><b>{{ task.due_date|date:"d-m-Y" }}</b>{% if task.is_open %} <span class="rs-chip chip-{{ task.days_left|due_tone }}">{{ task.days_left|due_words }}</span>{% endif %}
+          {% if task.due_date != task.statutory_date %}<div class="small text-muted">Extended from {{ task.statutory_date|date:"d-m-Y" }}</div>{% endif %}</dd>
+        <dt>Period</dt><dd>{{ task.period_start|date:"d-m-Y" }} to {{ task.period_end|date:"d-m-Y" }}</dd>
+        <dt>Allocated to</dt><dd>{{ task.assigned_to|default:"—" }}{% if task.allocation_locked %} <i class="bi bi-lock-fill" title="Override — automation will not move it"></i>{% endif %}<div class="small text-muted">{{ task.allocation_reason }}</div></dd>
+        <dt>Reviewer</dt><dd>{{ task.reviewer|default:"— (no review step)" }}</dd>
+        <dt>Form / law</dt><dd class="small">{{ task.service.form_name|default:"—" }}{% if task.service.law_reference %}<div class="text-muted">{{ task.service.law_reference }}</div>{% endif %}</dd>
+        <dt>Time logged</dt><dd>{{ task.logged_minutes|hm }} <span class="small text-muted">(standard {{ task.service.standard_minutes|hm }})</span></dd>
+      </dl>
+      {% if task.service.document_list %}
+      <div class="rs-section-title mt-3">Documents needed</div>
+      <ul class="small mb-0 ps-3">{% for d in task.service.document_list %}<li>{{ d }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if inout %}
+      <div class="rs-section-title mt-3">Received</div>
+      {% for e in inout %}<div class="small">{{ e.at|date:"d-m-Y" }} · {{ e.document_type }} ({{ e.get_mode_display }})</div>{% endfor %}
+      {% endif %}
+    </section>
+
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Working notes</h2>
+      <form method="post" action="{% url 'work:task_action' task.pk %}">{% csrf_token %}
+        <textarea class="form-control mb-2" name="notes" rows="4" aria-label="Working notes" {% if not can_work %}readonly{% endif %}>{{ task.notes }}</textarea>
+        {% if can_work %}<button class="btn btn-sm btn-light" name="action" value="notes">Save notes</button>{% endif %}
+      </form>
+    </section>
+
+    {% if ranking %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Allocation</h2>
+      <div class="small text-muted mb-2">How the automation ranks the staff for this task now.</div>
+      <table class="table table-sm small mb-3"><thead><tr><th>Staff</th><th class="text-end">Score</th></tr></thead><tbody>
+      {% for r in ranking|slice:":6" %}
+        <tr class="{% if not r.eligible %}text-muted{% endif %}"><td>{{ r.user }}{% if r.user == task.assigned_to %} <i class="bi bi-check2"></i>{% endif %}
+          <div class="text-muted">{% if r.eligible %}skill {{ r.parts.skill }} · free {{ r.parts.availability }} · knows {{ r.parts.affinity }} · cost {{ r.parts.cost }}{% else %}{{ r.why_not }}{% endif %}</div></td>
+          <td class="text-end fw-semibold">{% if r.eligible %}{{ r.score }}{% else %}—{% endif %}</td></tr>
+      {% endfor %}</tbody></table>
+      {% if task.is_open %}
+      <form method="post" action="{% url 'work:task_allocate' task.pk %}">{% csrf_token %}
+        <div class="row g-2">{% for field in override_form %}<div class="col-12"><label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}</div>
+        <div class="d-flex gap-2 mt-2"><button class="btn btn-sm btn-primary">Override &amp; lock</button>
+          <button class="btn btn-sm btn-light" name="auto" value="1" formnovalidate>Re-allocate automatically</button></div>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if user.can_edit_masters %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Close or re-open</h2>
+      <form method="post" action="{% url 'work:task_action' task.pk %}" class="d-flex flex-column gap-2">{% csrf_token %}
+        <input class="form-control form-control-sm" name="note" placeholder="Reason (required)" maxlength="200" aria-label="Reason">
+        {% if task.is_open %}<button class="btn btn-sm btn-outline-secondary" name="action" value="not_required">Mark not required</button>
+        {% elif user.is_partner %}<button class="btn btn-sm btn-outline-secondary" name="action" value="reopen">Re-open task</button>{% endif %}
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

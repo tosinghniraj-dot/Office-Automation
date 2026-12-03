@@ -26,8 +26,18 @@
   </div>
   <div class="rs-section-title">Office</div>
   <div class="row g-3 mb-4">
-    {% for name in "partner_in_charge manager onboarded_on tax_audit_applicable statutory_audit_applicable notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+    {% for name in "partner_in_charge manager primary_staff onboarded_on tax_audit_applicable statutory_audit_applicable reminders_enabled notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
   </div>
+  <div class="rs-section-title">Billing <span class="text-muted fw-normal">(used for invoices in Phase 4)</span></div>
+  <div class="row g-3 mb-4">
+    {% for name in "billing_basis monthly_fee hourly_rate"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+  </div>
+  {% if form.custom_fields %}
+  <div class="rs-section-title">Other details</div>
+  <div class="row g-3 mb-4">
+    {% for cf in form.custom_fields %}{% with field=form|field:cf.key %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+  </div>
+  {% endif %}
   <div class="d-flex gap-2 border-top pt-3">
     <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save client</button>
     <a class="btn btn-light" href="{% if object %}{{ object.get_absolute_url }}{% else %}{% url 'clients:list' %}{% endif %}">Cancel</a>

@@ -15,6 +15,18 @@ class Role(models.TextChoices):
     ADMIN = "ADMIN", "Office Administration"
 
 
+class Skill(models.Model):
+    """An area of work, e.g. GST, Income Tax. Staff hold skills; services may require one."""
+
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class User(AbstractUser):
     """A staff member who signs in. The Staff Master is this table.
 
@@ -37,6 +49,13 @@ class User(AbstractUser):
         max_digits=4, decimal_places=2, default=Decimal("7.00"),
         help_text="Minimum hours expected in the daily timesheet (used from Phase 2).",
     )
+    level = models.PositiveSmallIntegerField(
+        default=2, choices=[(1, "1 – Trainee"), (2, "2 – Junior"), (3, "3 – Experienced"), (4, "4 – Senior"), (5, "5 – Expert")],
+        help_text="Used by allocation: a service can require a minimum level.",
+    )
+    skills = models.ManyToManyField(Skill, blank=True, related_name="staff")
+    failed_logins = models.PositiveSmallIntegerField(default=0, editable=False)
+    locked_until = models.DateTimeField(null=True, blank=True, editable=False)
     cost_rate_per_hour = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True,
         help_text="Confidential. Internal cost per hour, for client profitability (Phase 4). Visible to Partner only.",
@@ -48,6 +67,19 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.full_name
+
+    @property
+    def capacity_minutes_per_day(self):
+        return int(self.min_daily_hours * 60)
+
+    @property
+    def is_locked(self):
+        from django.utils import timezone
+
+        return bool(self.locked_until and self.locked_until > timezone.now())
+
+    def on_leave(self, day):
+        return self.leaves.filter(start__lte=day, end__gte=day).exists()
 
     @property
     def full_name(self):
@@ -71,3 +103,27 @@ class User(AbstractUser):
     @property
     def can_manage_staff(self):
         return self.is_partner
+
+
+class StaffLeave(models.Model):
+    """Leave of a staff member. Saving a leave re-allocates their open work (see apps.work.allocation)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="leaves")
+    start = models.DateField()
+    end = models.DateField()
+    reason = models.CharField(max_length=120, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start"]
+        verbose_name = "staff leave"
+
+    def __str__(self):
+        return f"{self.user} on leave {self.start:%d-%m-%Y} to {self.end:%d-%m-%Y}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.start and self.end and self.end < self.start:
+            raise ValidationError({"end": "The leave ends before it starts."})

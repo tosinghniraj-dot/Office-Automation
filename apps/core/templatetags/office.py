@@ -20,7 +20,7 @@ def nav_active(context, *prefixes):
     if not match:
         return ""
     name = f"{match.namespace}:{match.url_name}" if match.namespace else match.url_name
-    return "active" if any(name == p or (p.endswith(":") and name.startswith(p)) for p in prefixes) else ""
+    return "active" if any(name == p or (p.endswith((":", "_")) and name.startswith(p)) for p in prefixes) else ""
 
 
 @register.filter
@@ -88,3 +88,18 @@ def make_list_words(value):
 def field(form, name):
     """Bound field by name: {{ form|field:'pan' }}."""
     return form[name]
+
+
+@register.filter
+def hm(minutes):
+    """Minutes as '1 h 35 min'."""
+    from apps.work.timefmt import hm as _hm
+
+    return _hm(minutes or 0)
+
+
+@register.filter
+def stage_tone(stage):
+    from apps.work.models import STAGE_TONE
+
+    return STAGE_TONE.get(stage, "grey")

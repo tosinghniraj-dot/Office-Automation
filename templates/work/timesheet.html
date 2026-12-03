@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Timesheet{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Timesheet</div>
+    <h1>{% if staff == user %}My timesheet{% else %}Timesheet of {{ staff }}{% endif %}</h1>
+    <div class="sub">Standard time is added when a task is completed; extra time from the task page; other work here. Entries can be changed until the Partner approves them.</div>
+  </div>
+  <div class="ms-auto d-flex flex-wrap gap-2 align-items-center">
+    {% if staff_list %}<form method="get"><input type="hidden" name="week" value="{{ days.0|date:'Y-m-d' }}"><label class="visually-hidden" for="ss">Staff member</label>
+      <select id="ss" name="staff" class="form-select form-select-sm" data-autosubmit>{% for s in staff_list %}<option value="{{ s.pk }}" {% if s == staff %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></form>{% endif %}
+    {% if form %}<a class="btn btn-primary" href="{% url 'work:time_add' %}"><i class="bi bi-plus-lg me-1"></i>Log time</a>{% endif %}
+  </div>
+</div>
+<div class="d-flex align-items-center gap-2 mb-3">
+  <a class="btn btn-sm btn-light" href="?week={{ prev|date:'Y-m-d' }}{% if staff != user %}&staff={{ staff.pk }}{% endif %}" aria-label="Previous week"><i class="bi bi-chevron-left"></i></a>
+  <b>{{ days.0|date:"d M" }} – {{ days.6|date:"d M Y" }}</b>
+  <a class="btn btn-sm btn-light" href="?week={{ next|date:'Y-m-d' }}{% if staff != user %}&staff={{ staff.pk }}{% endif %}" aria-label="Next week"><i class="bi bi-chevron-right"></i></a>
+  <span class="ms-auto small">Week total <b>{{ week_total|hm }}</b> · daily target {{ target|hm }}</span>
+</div>
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4" style="width: 150px">Day</th><th>Work</th><th class="text-end">Time</th><th class="pe-4"></th></tr></thead>
+    <tbody>
+    {% for d in days %}
+      {% with entries=by_day|get_item:d total=totals|get_item:d %}
+      <tr class="day-head"><th class="ps-4" colspan="2">{{ d|date:"l, d M" }}{% if d == today %} <span class="rs-chip chip-blue">Today</span>{% endif %}</th>
+        <th class="text-end"><span class="rs-chip {% if total >= target %}chip-green{% elif d.weekday < 6 and d <= today and total %}chip-amber{% else %}chip-grey{% endif %}">{{ total|hm }}</span></th><th class="pe-4"></th></tr>
+      {% for e in entries %}
+      <tr>
+        <td class="ps-4 small text-muted">{{ e.get_kind_display }}</td>
+        <td>{% if e.task %}<a href="{{ e.task.get_absolute_url }}">{{ e.task.service.name }} – {{ e.task.period_label }}</a>{% endif %}
+          <div class="small">{{ e.client.name|default:"Office / internal" }}{% if e.description %} · {{ e.description }}{% endif %}{% if not e.billable %} · <span class="text-muted">not billable</span>{% endif %}</div></td>
+        <td class="text-end tabular">{{ e.minutes|hm }}</td>
+        <td class="pe-4 text-end">{% if e.approved %}<i class="bi bi-lock-fill text-success" title="Approved by {{ e.approved_by }}"></i>{% elif e.user == user %}<a class="btn btn-sm btn-light" href="{% url 'work:time_edit' e.pk %}" aria-label="Change entry"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% endwith %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

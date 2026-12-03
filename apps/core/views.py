@@ -70,6 +70,46 @@ def dashboard(request):
                       "title": "Services with no staff assigned", "text": "Assign a person to each service",
                       "count": unassigned})
 
+    # Phase 2: the work engine
+    from apps.work.models import OPEN_STAGES, OutgoingMessage, Stage, Task
+    from apps.work.views import stage_summary
+
+    stage_cards = stage_summary(user if mine else None)
+    # show who the TASK is allocated to (the automation may differ from the service's default person)
+    keyed = {(t.client_service_id, t.period_key): t for t in Task.objects.filter(
+        client_service_id__in=[i.client_service.pk for i in week[:12]]).select_related("assigned_to")}
+    for it in week[:12]:
+        it.task = keyed.get((it.client_service.pk, it.period.key))
+    tasks = Task.objects.filter(assigned_to=user) if mine else Task.objects.all()
+    n_overdue = tasks.filter(stage__in=OPEN_STAGES, due_date__lt=today).count()
+    if n_overdue:
+        queue.insert(0, {"url": reverse("work:tasks") + "?stage=overdue" + ("&staff=me" if mine else ""),
+                         "icon": "exclamation-octagon", "tone": "red", "title": "Overdue tasks",
+                         "text": "Past the due date and still open", "count": n_overdue})
+    n_review = Task.objects.filter(stage=Stage.REVIEW, reviewer=user).count()
+    if n_review:
+        queue.insert(0, {"url": reverse("work:my") + "#to-review", "icon": "patch-check", "tone": "teal",
+                         "title": "Waiting for your review", "text": "Check and complete", "count": n_review})
+    n_held = OutgoingMessage.objects.filter(status=OutgoingMessage.Status.HELD).count() if user.can_edit_masters else 0
+    if n_held:
+        queue.append({"url": reverse("work:outbox"), "icon": "envelope-paper", "tone": "blue",
+                      "title": "Messages in the Outbox", "text": "Reminders held until email / WhatsApp sending is set up",
+                      "count": n_held})
+    team = []
+    if user.can_edit_masters and not mine:
+        open_counts = dict(Task.objects.filter(stage__in=OPEN_STAGES).values_list("assigned_to").annotate(n=Count("pk")))
+        late_counts = dict(Task.objects.filter(stage__in=OPEN_STAGES, due_date__lt=today)
+                           .values_list("assigned_to").annotate(n=Count("pk")))
+        peak = max(open_counts.values(), default=0) or 1
+        for u in User.objects.filter(is_active=True):
+            n = open_counts.get(u.pk, 0)
+            team.append({"user": u, "open": n, "late": late_counts.get(u.pk, 0), "pct": round(n * 100 / peak),
+                         "leave": u.on_leave(today)})
+        if open_counts.get(None):
+            team.append({"user": None, "open": open_counts[None], "late": late_counts.get(None, 0),
+                         "pct": round(open_counts[None] * 100 / peak), "leave": False})
+    from apps.core.models import OfficeSettings
+
     summary = (f"{len(week)} compliance item{'s' if len(week) != 1 else ''} due in the next 7 days"
                + (f", {dsc.count()} DSC{'s' if dsc.count() != 1 else ''} need attention" if dsc.count() else "")
                + ".")
@@ -93,6 +133,7 @@ def dashboard(request):
         "n_staff": User.objects.filter(is_active=True).count(),
         "n_services": Service.objects.filter(is_active=True).count(),
         "recent": Client.objects.order_by("-created_at")[:6],
+        "stage_cards": stage_cards, "team": team, "cfg": OfficeSettings.get(),
     })
 
 
@@ -129,6 +170,59 @@ def activity_log(request):
         "page": page, "f": f, "users": User.objects.all(), "actions": ActivityLog.Action.choices,
         "models": ActivityLog.objects.values_list("model", flat=True).distinct().order_by("model"),
     })
+
+
+def verify_audit_chain(request):
+    if not request.user.is_partner:
+        raise PermissionDenied("Only a Partner can verify the audit trail.")
+    ok, n, bad = ActivityLog.verify_chain()
+    if ok:
+        messages.success(request, f"Audit trail verified: all {n} entries are intact (hash chain unbroken).")
+    else:
+        messages.error(request, (
+            f"Audit trail check FAILED at entry #{bad.pk} ({bad.at:%d-%m-%Y %H:%M}, {bad}). That entry, or the one "
+            f"before it, was changed or removed outside the app. Preserve the database and backups as they are."))
+    audit.log(request.user, ActivityLog.Action.OTHER, model="Audit trail",
+              note=f"Hash chain verified: {'intact' if ok else 'BROKEN at #' + str(bad.pk)} ({n} checked)")
+    return redirect("activity_log")
+
+
+def _lan_addresses():
+    """IPv4 addresses of this computer on the office network (best effort, no external calls)."""
+    import socket
+
+    found = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(info[4][0])
+    except OSError:
+        pass
+    try:  # the address used for the default route; UDP connect sends no packet
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        found.insert(0, s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    out = []
+    for ip in found:
+        if not ip.startswith("127.") and ip not in out:
+            out.append(ip)
+    return out
+
+
+def connect_devices(request):
+    """How other PCs and phones in the office open the app: address + QR code."""
+    import segno
+
+    from apps.core.models import OfficeSettings
+
+    port = request.get_port() or str(OfficeSettings.get().server_port)
+    links = []
+    for ip in _lan_addresses():
+        url = f"http://{ip}:{port}/"
+        links.append({"url": url, "svg": segno.make(url, error="m").svg_inline(scale=5, dark="#13284D")})
+    return render(request, "core/connect.html", {"links": links, "current": request.build_absolute_uri("/")})
 
 
 def firm_settings(request):

@@ -10,6 +10,9 @@ environment variables, so no secret is ever committed:
     DJANGO_CSRF_TRUSTED_ORIGINS  comma-separated, e.g. "https://office.example.in"
     DB_ENGINE             "postgres" to use PostgreSQL; anything else = SQLite
     DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT   PostgreSQL connection
+    DJANGO_SECURE_COOKIES "0" on the office LAN (plain http); keep "1" (default) behind HTTPS
+
+On the office PC these are kept in config.env next to manage.py (created by serve.py on first run).
 """
 import os
 from pathlib import Path
@@ -17,7 +20,23 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "1.0.0 (Phase 1)"
+APP_VERSION = "2.0.0 (Phase 2)"
+
+
+def _load_config_env(path):
+    """Office-PC install: read KEY=VALUE lines from config.env (written by serve.py, never committed).
+    Real environment variables win over the file."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip())
+
+
+if os.environ.get("DJANGO_TESTING") != "1":
+    _load_config_env(BASE_DIR / "config.env")
 
 
 def env_bool(name, default=False):
@@ -51,10 +70,12 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.clients",
     "apps.compliance",
+    "apps.work",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -103,6 +124,7 @@ else:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": os.environ.get("SQLITE_PATH", BASE_DIR / "db.sqlite3"),
+            "OPTIONS": {"timeout": 20},
         }
     }
 

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a>{% if crumb %} / <a href="{{ crumb.1 }}">{{ crumb.0 }}</a>{% endif %} / {{ title }}</div>
+    <h1>{{ title }}</h1>
+    {% if intro %}<div class="sub">{{ intro }}</div>{% endif %}
+  </div>
+</div>
+<form method="post" class="rs-card rs-card-pad" style="max-width: 980px" novalidate>
+  {% csrf_token %}
+  {% include "includes/_form.html" %}
+  <div class="d-flex gap-2 border-top pt-3 mt-4">
+    <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+    <a class="btn btn-light" href="{% if crumb %}{{ crumb.1 }}{% else %}{% url 'dashboard' %}{% endif %}">Cancel</a>
+    {% if delete %}<button class="btn btn-outline-danger ms-auto" name="delete" value="1" formnovalidate><i class="bi bi-trash me-1"></i>Delete entry</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

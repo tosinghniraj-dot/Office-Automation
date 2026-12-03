@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Tasks</div>
+    <h1>Tasks</h1>
+    <div class="sub">Every compliance item of every client, created automatically before its due date. Click a task to work on it.</div>
+  </div>
+  {% if user.can_edit_masters %}<div class="ms-auto d-flex gap-2">
+    <form method="post" action="{% url 'work:run_automation' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-light"><i class="bi bi-arrow-repeat me-1"></i>Run automation now</button></form>
+    <a class="btn btn-primary" href="{% url 'work:task_create' %}"><i class="bi bi-plus-lg me-1"></i>New task</a></div>{% endif %}
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Stage">
+  <a class="rs-chip {% if stage == 'open' %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?{% query_replace stage='open' page=1 %}">All open</a>
+  <a class="rs-chip {% if stage == 'overdue' %}chip-red{% else %}chip-grey{% endif %} text-decoration-none" href="?{% query_replace stage='overdue' page=1 %}">Overdue</a>
+  {% for value, label in stages %}
+  <a class="rs-chip {% if stage == value %}chip-{{ value|stage_tone }}{% else %}chip-grey{% endif %} text-decoration-none" href="?{% query_replace stage=value page=1 %}">{{ label }} · {{ counts|get_item:value|default:0 }}</a>
+  {% endfor %}
+  <a class="rs-chip {% if stage == 'all' %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?{% query_replace stage='all' page=1 %}">Everything</a>
+</div>
+
+<form method="get" class="rs-card rs-card-pad mb-3">
+  <input type="hidden" name="stage" value="{{ stage }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small" for="fq">Client, service or ARN</label><input id="fq" class="form-control" name="q" value="{{ q }}" placeholder="Search"></div>
+    <div class="col-md-3"><label class="form-label small" for="fs">Staff</label><select id="fs" class="form-select" name="staff">
+      <option value="">Everyone</option><option value="me" {% if request.GET.staff == 'me' %}selected{% endif %}>Me</option><option value="none" {% if request.GET.staff == 'none' %}selected{% endif %}>Not allocated</option>
+      {% for s in staff_list %}<option value="{{ s.pk }}" {% if request.GET.staff == s.pk|stringformat:'d' %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="fc">Area</label><select id="fc" class="form-select" name="category"><option value="">All</option>
+      {% for v, l in categories %}<option value="{{ v }}" {% if request.GET.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="fm">Due in month</label><input id="fm" type="month" class="form-control" name="month" value="{{ request.GET.month }}"></div>
+    <div class="col-md-1 d-grid"><button class="btn btn-primary">Filter</button></div>
+  </div>
+</form>
+
+<section class="rs-card overflow-hidden">
+  {% if page.object_list %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Due</th><th>Client</th><th>Work · period</th><th>Stage</th><th class="pe-4">Allocated to</th></tr></thead>
+    <tbody>
+    {% for t in page %}
+      <tr>
+        <td class="ps-4 text-nowrap"><b>{{ t.due_date|date:"d M Y" }}</b>{% if t.is_open %}<br><span class="rs-chip chip-{{ t.days_left|due_tone }}">{{ t.days_left|due_words }}</span>{% endif %}</td>
+        <td><a class="fw-semibold text-decoration-none" href="{{ t.get_absolute_url }}">{{ t.client.name }}</a><div class="small text-muted">{{ t.client.file_no }}{% if t.client_service.gst_registration %} · <span class="mono">{{ t.client_service.gst_registration.gstin }}</span>{% endif %}</div></td>
+        <td>{{ t.service.name }}<div class="small text-muted">{{ t.period_label }}{% if t.due_date != t.statutory_date %} · <span class="text-success">extended</span>{% endif %}</div></td>
+        <td><span class="rs-chip chip-{{ t.tone }}">{{ t.get_stage_display }}</span>{% if t.filing_reference %}<div class="small mono text-muted">{{ t.filing_reference }}</div>{% endif %}</td>
+        <td class="pe-4 small">{% if t.assigned_to %}{{ t.assigned_to }}{% if t.allocation_locked %} <i class="bi bi-lock-fill text-muted" title="Allocated by override"></i>{% endif %}{% else %}<span class="rs-chip chip-amber">Not allocated</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "includes/_pagination.html" %}
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No tasks match</div><div>Tasks are created automatically ahead of each due date for every client service. Change the filters, or run the automation.</div></div>
+  {% endif %}
+</section>
+{% endblock %}

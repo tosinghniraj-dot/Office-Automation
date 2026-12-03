@@ -29,6 +29,9 @@
         <dt>Joined</dt><dd>{{ member.date_of_joining|date:"d-m-Y"|default:"—" }}</dd>
         {% if member.date_of_leaving %}<dt>Left</dt><dd>{{ member.date_of_leaving|date:"d-m-Y" }}</dd>{% endif %}
         <dt>Minimum daily hours</dt><dd>{{ member.min_daily_hours }}</dd>
+        <dt>Level</dt><dd>{{ member.get_level_display }}</dd>
+        <dt>Skills</dt><dd>{% for s in member.skills.all %}<span class="rs-chip chip-blue me-1">{{ s }}</span>{% empty %}—{% endfor %}</dd>
+        {% if member.is_locked %}<dt>Sign-in</dt><dd><span class="rs-chip chip-red">Locked until {{ member.locked_until|date:"H:i" }}</span> (after repeated wrong passwords; setting a new password unlocks it)</dd>{% endif %}
         {% if user.is_partner %}<dt>Cost per hour</dt><dd>{% if member.cost_rate_per_hour %}₹{{ member.cost_rate_per_hour|inr:2 }} <span class="small text-muted">(Partner only)</span>{% else %}—{% endif %}</dd>{% endif %}
         <dt>Last sign-in</dt><dd>{{ member.last_login|date:"d-m-Y H:i"|default:"Never" }}</dd>
       </dl>

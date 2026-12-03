@@ -7,7 +7,7 @@ from apps.core.forms import StyledFormMixin
 
 STAFF_FIELDS = [
     "first_name", "last_name", "username", "email", "mobile", "role", "designation", "employee_code",
-    "reports_to", "date_of_joining", "min_daily_hours", "cost_rate_per_hour",
+    "reports_to", "date_of_joining", "level", "skills", "min_daily_hours", "cost_rate_per_hour",
 ]
 
 
@@ -22,6 +22,7 @@ class StaffCreateForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = STAFF_FIELDS
+        widgets = {"skills": forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -58,6 +59,7 @@ class StaffUpdateForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = STAFF_FIELDS + ["is_active", "date_of_leaving"]
+        widgets = {"skills": forms.CheckboxSelectMultiple}
         labels = {"is_active": "Can sign in (active)"}
 
     def __init__(self, *args, **kwargs):

@@ -41,7 +41,10 @@
     else if (e.key === '/' && !typing) { e.preventDefault(); search.focus(); }
   });
 
-  // Toasts: info / success fade after a while, warnings and errors stay
+  // Toasts: close button; info / success fade after a while, warnings and errors stay
+  $$('.rs-toast .x').forEach((b) => b.addEventListener('click', () => b.parentElement.remove()));
+  // <select data-autosubmit> submits its form when changed (staff pickers)
+  $$('select[data-autosubmit]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
   $$('.rs-toast').forEach((t) => {
     if (t.dataset.keep === '1') return;
     setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 450); }, 6000);

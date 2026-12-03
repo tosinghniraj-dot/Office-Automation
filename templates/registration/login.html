@@ -4,9 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in — {{ brand.name }}</title>
-  <script>
-    try { var t = localStorage.getItem('rs-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t); } catch (e) {}
-  </script>
+  <script src="{% static 'theme-init.js' %}"></script>
   <link href="{% static 'vendor/fonts/fonts.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
@@ -69,6 +67,7 @@
     <div class="lg-card">
       <h2>Sign in</h2>
       <p class="text-muted mb-4" style="font-size: 14px">Welcome back. Use your office login.</p>
+      {% if form.lock_message %}<div class="alert alert-warning py-2 small" role="alert">{{ form.lock_message }}</div>{% endif %}
       {% if form.errors %}<div class="alert alert-danger py-2 small" role="alert">The username or password is not correct. Passwords are case-sensitive.</div>{% endif %}
       {% for m in messages %}<div class="alert alert-info py-2 small">{{ m }}</div>{% endfor %}
       <form method="post" class="d-flex flex-column gap-3">
@@ -110,13 +109,6 @@
   </div>
 </div>
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
-<script>
-document.getElementById('showPw').addEventListener('click', function () {
-  const p = document.getElementById('password'), show = p.type === 'password';
-  p.type = show ? 'text' : 'password';
-  this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-  this.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
-});
-</script>
+<script src="{% static 'login.js' %}"></script>
 </body>
 </html>

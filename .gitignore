@@ -10,3 +10,9 @@ media/
 *.log
 .coverage
 htmlcov/
+backups/
+config.env
+db.sqlite3-wal
+db.sqlite3-shm
+server.pid
+logs/

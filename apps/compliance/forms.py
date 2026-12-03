@@ -11,13 +11,16 @@ class ServiceForm(StyledFormMixin, forms.ModelForm):
         fields = [
             "code", "name", "category", "frequency", "level", "gst_schemes", "is_statutory", "form_name",
             "law_reference", "due_month_offset", "due_day", "year_end_month_offset", "year_end_due_day",
-            "qrmp_state_day", "description", "sort_order", "is_active",
+            "qrmp_state_day", "description", "standard_minutes", "required_skill", "min_level",
+            "data_needed_from_client", "reminder_days", "documents_needed", "is_billable", "sort_order", "is_active",
         ]
         labels = {
             "due_month_offset": "Months after period end",
             "due_day": "Due day",
             "year_end_month_offset": "March period: months after",
             "year_end_due_day": "March period: due day",
+            "standard_minutes": "Standard time (minutes)",
+            "reminder_days": "Remind client (days before due)",
         }
 
     def clean_code(self):

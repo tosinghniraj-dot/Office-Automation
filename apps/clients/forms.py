@@ -1,7 +1,7 @@
 from django import forms
 
 from apps.accounts.models import Role, User
-from apps.clients.models import Client, ClientContact, ClientGroup, DigitalSignature, GSTRegistration
+from apps.clients.models import Client, ClientContact, ClientGroup, CustomField, DigitalSignature, GSTRegistration
 from apps.core.forms import StyledFormMixin
 
 
@@ -25,15 +25,38 @@ class ClientForm(StyledFormMixin, forms.ModelForm):
             "pan", "tan", "cin", "llpin", "date_of_incorporation",
             "address", "city", "state", "pincode", "email", "mobile",
             "tax_audit_applicable", "statutory_audit_applicable",
-            "partner_in_charge", "manager", "onboarded_on", "notes",
+            "partner_in_charge", "manager", "primary_staff", "onboarded_on",
+            "billing_basis", "monthly_fee", "hourly_rate", "reminders_enabled", "notes",
         ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["partner_in_charge"].queryset = partners_qs().distinct()
         self.fields["manager"].queryset = managers_qs()
-        for f in ("group", "partner_in_charge", "manager"):
+        self.fields["primary_staff"].queryset = User.objects.filter(is_active=True)
+        for f in ("group", "partner_in_charge", "manager", "primary_staff"):
             self.fields[f].empty_label = "— none —"
+        # office-defined extra fields (Masters → Custom client fields)
+        self.custom_fields = list(CustomField.objects.filter(is_active=True))
+        for cf in self.custom_fields:
+            self.fields[cf.key] = cf.form_field()
+            self.initial.setdefault(cf.key, (self.instance.custom_data or {}).get(cf.key))
+        self._style_custom()
+
+    def _style_custom(self):
+        from apps.core.forms import DateInput
+
+        for cf in self.custom_fields:
+            f = self.fields[cf.key]
+            w = f.widget
+            if isinstance(f, forms.DateField):
+                f.widget = w = DateInput()
+            if isinstance(w, forms.CheckboxInput):
+                w.attrs.setdefault("class", "form-check-input")
+            elif isinstance(w, forms.Select):
+                w.attrs.setdefault("class", "form-select")
+            else:
+                w.attrs.setdefault("class", "form-control")
 
     def clean_file_no(self):
         return self._upper("file_no")
@@ -56,7 +79,19 @@ class ClientForm(StyledFormMixin, forms.ModelForm):
         if name:
             data["group"] = ClientGroup.objects.get_or_create(name=name)[0]
             self.instance.group = data["group"]
+        custom = dict(self.instance.custom_data or {})
+        for cf in self.custom_fields:
+            value = data.get(cf.key)
+            custom[cf.key] = value.isoformat() if hasattr(value, "isoformat") else (
+                float(value) if value is not None and cf.kind == CustomField.Kind.NUMBER else value)
+        self.instance.custom_data = custom
         return data
+
+
+class CustomFieldForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = CustomField
+        fields = ["label", "kind", "choices", "help_text", "required", "order", "is_active"]
 
 
 class GSTRegistrationForm(StyledFormMixin, forms.ModelForm):

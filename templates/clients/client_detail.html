@@ -12,6 +12,7 @@
   </div>
   {% if user.can_edit_masters %}
   <div class="ms-auto d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'work:inout_create' %}?client={{ client.pk }}"><i class="bi bi-box-arrow-in-down me-1"></i>Record data received</a>
     {% if user.is_partner %}<a class="btn btn-light" href="{% url 'clients:delete' client.pk %}"><i class="bi bi-trash me-1 text-danger"></i>Delete</a>{% endif %}
     <a class="btn btn-primary" href="{% url 'clients:update' client.pk %}"><i class="bi bi-pencil me-1"></i>Edit client</a>
   </div>
@@ -35,6 +36,7 @@
   <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'services' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-services" type="button" role="tab">Services<span class="rs-chip chip-grey">{{ services|length }}</span></button></li>
   <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'contacts' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-contacts" type="button" role="tab">Contacts<span class="rs-chip chip-grey">{{ contacts|length }}</span></button></li>
   <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'dsc' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-dsc" type="button" role="tab">DSC<span class="rs-chip chip-grey">{{ dscs|length }}</span></button></li>
+  <li class="nav-item" role="presentation"><button class="nav-link {% if tab == 'work' %}active{% endif %}" data-bs-toggle="tab" data-bs-target="#t-work" type="button" role="tab">Work &amp; In-Out</button></li>
 </ul>
 
 <div class="tab-content">
@@ -66,6 +68,10 @@
           <dl class="kv mt-3">
             <dt>Partner in charge</dt><dd>{{ client.partner_in_charge|default:"—" }}</dd>
             <dt>Manager</dt><dd>{{ client.manager|default:"—" }}</dd>
+            <dt>Usually handled by</dt><dd>{{ client.primary_staff|default:"—" }}</dd>
+            <dt>Reminders</dt><dd>{% if client.reminders_enabled %}Sent automatically{% else %}<span class="rs-chip chip-amber">Switched off</span>{% endif %}</dd>
+            <dt>Billing</dt><dd>{{ client.get_billing_basis_display }}{% if client.monthly_fee %} · ₹ {{ client.monthly_fee|inr }} / month{% endif %}{% if client.hourly_rate %} · ₹ {{ client.hourly_rate|inr }} / hour{% endif %}</dd>
+            {% for label, value in custom_values %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
             <dt>Tax audit</dt><dd>{% if client.tax_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
             <dt>Statutory audit</dt><dd>{% if client.statutory_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
             <dt>Client since</dt><dd>{{ client.onboarded_on|date:"d-m-Y"|default:"—" }}</dd>
@@ -205,6 +211,46 @@
       </table></div>
       {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No DSC recorded</div><div>Record each signatory's DSC to get expiry alerts.</div></div>{% endif %}
     </section>
+  </div>
+
+  {# ── Work ── #}
+  <div class="tab-pane fade {% if tab == 'work' %}show active{% endif %}" id="t-work" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-xl-7">
+        <section class="rs-card overflow-hidden h-100">
+          <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Tasks</h2>
+            <a class="ms-auto small" href="{% url 'work:tasks' %}?client={{ client.pk }}&stage=all">All tasks of this client</a></div>
+          {% if tasks %}
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+            <thead><tr><th class="ps-4">Due</th><th>Work · period</th><th>Stage</th><th class="pe-4">With</th></tr></thead>
+            <tbody>
+            {% for t in tasks %}
+              <tr>
+                <td class="ps-4 small text-nowrap">{{ t.due_date|date:"d-m-Y" }}</td>
+                <td><a class="fw-semibold text-decoration-none" href="{{ t.get_absolute_url }}">{{ t.service.name }}</a><div class="small text-muted">{{ t.period_label }}{% if t.filing_reference %} · ARN <span class="mono">{{ t.filing_reference }}</span>{% endif %}</div></td>
+                <td><span class="rs-chip chip-{{ t.tone }}">{{ t.get_stage_display }}</span></td>
+                <td class="pe-4 small">{{ t.assigned_to|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+          {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No tasks yet</div><div>Tasks are created automatically about 45 days before each due date.</div></div>{% endif %}
+        </section>
+      </div>
+      <div class="col-xl-5">
+        <section class="rs-card overflow-hidden h-100">
+          <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">In-Out register</h2>
+            <a class="btn btn-sm btn-primary ms-auto" href="{% url 'work:inout_create' %}?client={{ client.pk }}"><i class="bi bi-plus-lg me-1"></i>Record</a></div>
+          {% for e in inout %}
+            <div class="px-4 py-2 border-top small">
+              <span class="rs-chip {% if e.direction == 'IN' %}chip-green{% else %}chip-blue{% endif %}">{{ e.direction }}</span>
+              <b>{{ e.document_type }}</b>{% if e.period_key %} · {{ e.period_key }}{% endif %}
+              <div class="text-muted">{{ e.at|date:"d-m-Y H:i" }} · {{ e.get_mode_display }} · {{ e.recorded_by|default:"—" }}</div>
+            </div>
+          {% empty %}<p class="px-4 pb-3 small text-muted mb-0">Nothing recorded yet.</p>{% endfor %}
+        </section>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

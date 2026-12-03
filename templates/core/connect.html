@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Connect devices{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Connect devices</div>
+    <h1>Open the app on other PCs and phones</h1>
+    <div class="sub">The app runs on the office server PC. Any computer or phone on the <b>same office Wi-Fi / LAN</b> can open it in a browser at the address below — nothing to install.</div>
+  </div>
+</div>
+<div class="row g-3">
+  {% for l in links %}
+  <div class="col-md-6 col-xl-4">
+    <section class="rs-card rs-card-pad text-center">
+      <div class="rs-qr mx-auto">{{ l.svg|safe }}</div>
+      <div class="fs-5 fw-bold mono mt-2">{{ l.url }}</div>
+      <div class="small text-muted">Scan with the phone camera, or type the address in Chrome / Edge.</div>
+    </section>
+  </div>
+  {% empty %}
+  <div class="col-12"><div class="alert alert-warning">No office-network address found. Check that this PC is connected to the office Wi-Fi / LAN.</div></div>
+  {% endfor %}
+  <div class="col-xl-4">
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">If it does not open</h2>
+      <ol class="ps-3 mb-0">
+        <li>The phone or PC must be on the same office network (not mobile data).</li>
+        <li>On the server PC, run <span class="mono">enable_lan_access.bat</span> once (allows the port in Windows Firewall).</li>
+        <li>The server PC must be on and the app started (<span class="mono">start.bat</span>).</li>
+        <li>Give the server PC a fixed IP address in the router, so this address does not change.</li>
+      </ol>
+      <p class="text-muted mt-2 mb-0">You opened this page at <span class="mono">{{ current }}</span>.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

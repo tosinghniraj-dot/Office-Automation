@@ -6,18 +6,19 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import Role, Skill, User
 from apps.clients.models import Client, ClientContact, ClientGroup, DigitalSignature, GSTRegistration
 from apps.compliance.engine import suggested_service_codes
 from apps.compliance.models import ClientService, Service
 from apps.core.india import gstin_check_char
 
 STAFF = [
-    ("demo.partner", "Demo", "Partner", Role.PARTNER),
-    ("demo.manager", "Meera", "Demo", Role.MANAGER),
-    ("demo.senior", "Rahul", "Demo", Role.SENIOR),
-    ("demo.accounts", "Anita", "Demo", Role.ACCOUNTANT),
-    ("demo.article", "Vikas", "Demo", Role.ARTICLE),
+    # username, first, last, role, level, skills
+    ("demo.partner", "Demo", "Partner", Role.PARTNER, 5, []),
+    ("demo.manager", "Meera", "Demo", Role.MANAGER, 4, ["GST", "Income Tax", "Audit", "ROC / MCA"]),
+    ("demo.senior", "Rahul", "Demo", Role.SENIOR, 3, ["GST", "TDS / TCS", "Income Tax", "Accounting"]),
+    ("demo.accounts", "Anita", "Demo", Role.ACCOUNTANT, 2, ["Accounting", "GST", "Payroll / Labour", "TDS / TCS"]),
+    ("demo.article", "Vikas", "Demo", Role.ARTICLE, 1, ["GST", "Accounting"]),
 ]
 CLIENTS = [
     # file, name, constitution, pan, state, gst scheme, tan, tax audit, group
@@ -44,11 +45,14 @@ class Command(BaseCommand):
             raise CommandError("Clients already exist. Demo data is only for an empty database (use --force to override).")
         password = secrets.token_urlsafe(9)
         users = {}
-        for username, first, last, role in STAFF:
-            u, made = User.objects.get_or_create(username=username, defaults={"first_name": first, "last_name": last, "role": role})
+        for username, first, last, role, level, skills in STAFF:
+            u, made = User.objects.get_or_create(username=username, defaults={
+                "first_name": first, "last_name": last, "role": role, "level": level,
+                "email": f"{username}@example.com"})
             if made:
                 u.set_password(password)
                 u.save()
+                u.skills.set([Skill.objects.get_or_create(name=n)[0] for n in skills])
             users[role] = u
         today = timezone.localdate()
         fy_start = date(today.year if today.month >= 4 else today.year - 1, 4, 1)
@@ -58,7 +62,9 @@ class Command(BaseCommand):
                        tax_audit_applicable=audit, statutory_audit_applicable=const == "PVT_LTD",
                        group=ClientGroup.objects.get_or_create(name=group)[0] if group else None,
                        partner_in_charge=users[Role.PARTNER], manager=users[Role.MANAGER],
-                       city="Sambalpur" if state == "21" else "Raipur", onboarded_on=fy_start - timedelta(days=400 - i * 30))
+                       city="Sambalpur" if state == "21" else "Raipur", email=f"{fno.lower()}@example.com",
+                       primary_staff=[users[Role.SENIOR], users[Role.ACCOUNTANT], users[Role.ARTICLE]][i % 3],
+                       monthly_fee=[5000, 15000, 4000, 1500, 3500, 2500, 2000, 12000][i], onboarded_on=fy_start - timedelta(days=400 - i * 30))
             c.full_clean()
             c.save()
             if scheme:

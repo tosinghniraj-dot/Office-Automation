@@ -57,6 +57,75 @@ EXPECTED_PAN_STATUS = {
 COMPANY_TYPES = {Constitution.PVT_LTD, Constitution.PUBLIC_LTD, Constitution.OPC, Constitution.SECTION8}
 
 
+class BillingBasis(models.TextChoices):
+    RETAINER = "RETAINER", "Retainer (fixed monthly fee)"
+    RETAINER_EXTRA = "RETAINER_EXTRA", "Retainer + extra time billed"
+    HOURLY = "HOURLY", "Hourly (time billed)"
+    ASSIGNMENT = "ASSIGNMENT", "Per assignment"
+
+
+class CustomField(models.Model):
+    """An extra field the office wants on every client (e.g. 'Tally company code'). Data, not code."""
+
+    class Kind(models.TextChoices):
+        TEXT = "TEXT", "Text"
+        NUMBER = "NUMBER", "Number"
+        DATE = "DATE", "Date"
+        YESNO = "YESNO", "Yes / No"
+        CHOICE = "CHOICE", "Choice from a list"
+
+    label = models.CharField(max_length=60, unique=True)
+    kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.TEXT)
+    choices = models.CharField(max_length=255, blank=True, help_text="For 'Choice': options separated by commas")
+    help_text = models.CharField(max_length=120, blank=True)
+    required = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=10)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["order", "label"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def key(self):
+        return f"cf_{self.pk}"
+
+    @property
+    def choice_list(self):
+        return [c.strip() for c in self.choices.split(",") if c.strip()]
+
+    def form_field(self):
+        from django import forms
+
+        common = {"label": self.label, "required": self.required and self.kind != self.Kind.YESNO,
+                  "help_text": self.help_text}
+        if self.kind == self.Kind.NUMBER:
+            return forms.DecimalField(**common)
+        if self.kind == self.Kind.DATE:
+            return forms.DateField(**common)
+        if self.kind == self.Kind.YESNO:
+            return forms.BooleanField(**common)
+        if self.kind == self.Kind.CHOICE:
+            return forms.ChoiceField(choices=[("", "— choose —")] + [(c, c) for c in self.choice_list], **common)
+        return forms.CharField(max_length=200, **common)
+
+    def display(self, value):
+        if value in (None, ""):
+            return "—"
+        if self.kind == self.Kind.YESNO:
+            return "Yes" if value else "No"
+        if self.kind == self.Kind.DATE:
+            from datetime import date
+
+            try:
+                return date.fromisoformat(value).strftime("%d-%m-%Y")
+            except (TypeError, ValueError):
+                return value
+        return value
+
+
 class ClientGroup(models.Model):
     """A family or business group, e.g. all entities of one promoter, billed and managed together."""
 
@@ -108,8 +177,25 @@ class Client(models.Model):
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="managed_clients"
     )
+    primary_staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="primary_clients",
+        help_text="Usually handles this client; preferred by allocation.",
+    )
     onboarded_on = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
+
+    # Billing (used in Phase 4)
+    billing_basis = models.CharField(max_length=15, choices=BillingBasis.choices, default=BillingBasis.RETAINER)
+    monthly_fee = models.DecimalField("Monthly fee (₹)", max_digits=12, decimal_places=2, null=True, blank=True)
+    hourly_rate = models.DecimalField(
+        "Hourly rate override (₹)", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Leave blank to use the standard rate.",
+    )
+    reminders_enabled = models.BooleanField(
+        "Send reminders to this client", default=True,
+        help_text="Untick to stop all automatic reminders to this client (work is still tracked).",
+    )
+    custom_data = models.JSONField(default=dict, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

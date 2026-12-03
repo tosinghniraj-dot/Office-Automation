@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
@@ -5,6 +7,7 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views.generic import DetailView, ListView
 
 from apps.accounts.forms import LoginForm, StaffCreateForm, StaffUpdateForm, StyledSetPasswordForm
@@ -16,12 +19,50 @@ from apps.core.permissions import PartnerRequired
 from apps.core.views_base import AuditCreateView, AuditUpdateView
 
 
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+
+
 class LoginView(auth_views.LoginView):
+    """Sign-in with lock-out: 5 wrong passwords in a row lock the account for 15 minutes."""
+
     template_name = "registration/login.html"
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
+    def _account(self):
+        name = (self.request.POST.get("username") or "").strip()
+        return User.objects.filter(username__iexact=name).first() if name else None
+
+    def post(self, request, *args, **kwargs):
+        acct = self._account()
+        if acct and acct.locked_until and acct.locked_until > timezone.now():
+            mins = max(1, int((acct.locked_until - timezone.now()).total_seconds() // 60) + 1)
+            form = self.authentication_form(request, data=None)
+            form.lock_message = (f"Too many wrong passwords. This account is locked for {mins} more minute"
+                                 f"{'s' if mins != 1 else ''}. Ask the Partner if you have forgotten the password.")
+            return self.render_to_response(self.get_context_data(form=form))
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        acct = self._account()
+        if acct:
+            acct.failed_logins += 1
+            fields = ["failed_logins"]
+            if acct.failed_logins >= MAX_FAILED_LOGINS:
+                acct.locked_until = timezone.now() + timedelta(minutes=LOCK_MINUTES)
+                acct.failed_logins = 0
+                fields.append("locked_until")
+                audit.log(None, ActivityLog.Action.OTHER, acct, model="Staff Member",
+                          note=f"Account locked for {LOCK_MINUTES} minutes after {MAX_FAILED_LOGINS} wrong passwords")
+            acct.save(update_fields=fields)
+        return super().form_invalid(form)
+
     def form_valid(self, form):
+        user = form.get_user()
+        if user.failed_logins or user.locked_until:
+            user.failed_logins, user.locked_until = 0, None
+            user.save(update_fields=["failed_logins", "locked_until"])
         response = super().form_valid(form)
         if form.cleaned_data.get("remember"):
             self.request.session.set_expiry(60 * 60 * 24 * 14)  # two weeks on this computer
@@ -122,6 +163,7 @@ def staff_set_password(request, pk):
     form = StyledSetPasswordForm(member, request.POST or None)
     if request.method == "POST" and form.is_valid():
         form.save()
+        User.objects.filter(pk=member.pk).update(failed_logins=0, locked_until=None)  # also unlocks
         audit.log(request.user, ActivityLog.Action.UPDATE, member, {"password": ["•••", "•••"]},
                   note="Password reset by Partner")
         messages.success(request, f"New password set for {member}. Ask them to change it after signing in.")

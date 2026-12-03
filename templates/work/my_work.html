@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}My work{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / My work</div>
+    <h1>{% if staff == user %}My work{% else %}Work of {{ staff }}{% endif %}</h1>
+    <div class="sub">Start what is ready, send finished work for review, and record the ARN on completion — standard time is logged for you.</div>
+  </div>
+  <div class="ms-auto d-flex flex-wrap gap-2 align-items-center">
+    {% if staff_list %}
+    <form method="get" class="d-flex gap-2"><label class="visually-hidden" for="staffSel">Staff member</label>
+      <select id="staffSel" name="staff" class="form-select form-select-sm" data-autosubmit>
+        {% for s in staff_list %}<option value="{{ s.pk }}" {% if s == staff %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select><noscript><button class="btn btn-sm btn-light">Show</button></noscript></form>
+    {% endif %}
+    <a class="btn btn-primary" href="{% url 'work:inout_create' %}"><i class="bi bi-box-arrow-in-down me-1"></i>Record data received</a>
+  </div>
+</div>
+
+{% if on_leave %}<div class="alert alert-warning py-2 small"><i class="bi bi-calendar-x me-1"></i>{{ staff }} is on leave today.</div>{% endif %}
+
+<section class="row g-3 mb-3" aria-label="Today">
+  <div class="col-sm-6 col-xl-3"><div class="rs-card rs-kpi"><div class="d-flex justify-content-between"><span class="ic ic-{% if logged_today >= target_today %}green{% else %}amber{% endif %}"><i class="bi bi-stopwatch"></i></span></div>
+    <div><div class="v tabular">{{ logged_today|hm }}</div><div class="l">Logged today</div></div><div class="f">Target {{ target_today|hm }} · <a href="{% url 'work:timesheet' %}{% if staff != user %}?staff={{ staff.pk }}{% endif %}">timesheet</a></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-{% if overdue %}red{% else %}green{% endif %}"><i class="bi bi-exclamation-octagon"></i></span></div>
+    <div><div class="v tabular">{{ overdue }}</div><div class="l">Overdue</div></div><div class="f"><a href="{% url 'work:tasks' %}?stage=overdue&staff={{ staff.pk }}">See them</a></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-amber"><i class="bi bi-hourglass"></i></span></div>
+    <div><div class="v tabular">{{ waiting|length }}</div><div class="l">Waiting for client data</div></div><div class="f">Reminders go automatically</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-green"><i class="bi bi-check2-circle"></i></span></div>
+    <div><div class="v tabular">{{ done|length }}</div><div class="l">Completed, last 14 days</div></div><div class="f">&nbsp;</div></div></div>
+</section>
+
+<section class="rs-board mb-4" aria-label="Board">
+  {% for title, tone, icon, tasks in columns %}
+  <div class="rs-col" {% if forloop.last %}id="to-review"{% endif %}>
+    <div class="rs-col-head"><span class="ic ic-{{ tone }}"><i class="bi bi-{{ icon }}"></i></span><b>{{ title }}</b><span class="rs-chip chip-grey ms-auto">{{ tasks|length }}</span></div>
+    {% for t in tasks %}
+    <article class="rs-task">
+      <a class="stretched" href="{{ t.get_absolute_url }}"><span class="fw-semibold">{{ t.client.name }}</span></a>
+      <div class="small">{{ t.service.name }} · {{ t.period_label }}</div>
+      {% if t.client_service.gst_registration %}<div class="small mono text-muted">{{ t.client_service.gst_registration.gstin }}</div>{% endif %}
+      <div class="d-flex align-items-center gap-2 mt-2">
+        <span class="rs-chip chip-{{ t.days_left|due_tone }}">{{ t.days_left|due_words }}</span>
+        {% if forloop.parentloop.last %}<span class="small text-muted">by {{ t.assigned_to|default:"—" }}</span>{% endif %}
+        <span class="ms-auto small text-muted">{{ t.service.standard_minutes|hm }}</span>
+      </div>
+      {% if t.stage == 'RECEIVED' %}
+      <form method="post" action="{% url 'work:task_action' t.pk %}" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="start"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-sm btn-primary w-100"><i class="bi bi-play-fill me-1"></i>Start</button></form>
+      {% endif %}
+    </article>
+    {% empty %}<p class="small text-muted px-1 mb-0">Nothing here.</p>{% endfor %}
+  </div>
+  {% endfor %}
+</section>
+
+<section class="row g-3">
+  <div class="col-xl-7">
+    <div class="rs-card overflow-hidden h-100">
+      <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Waiting for client data</h2><span class="rs-chip chip-amber">{{ waiting|length }}</span></div>
+      {% if waiting %}
+      <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <tbody>{% for t in waiting %}
+        <tr><td class="ps-4"><a class="fw-semibold text-decoration-none" href="{{ t.get_absolute_url }}">{{ t.client.name }}</a><div class="small text-muted">{{ t.service.name }} · {{ t.period_label }}</div></td>
+          <td class="small">{% if t.reminders_stopped or not t.client.reminders_enabled %}<span class="rs-chip chip-grey">No reminders</span>{% else %}<span class="rs-chip chip-blue">Reminders on</span>{% endif %}</td>
+          <td class="pe-4 text-end"><span class="rs-chip chip-{{ t.days_left|due_tone }}">{{ t.days_left|due_words }}</span></td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}<p class="px-4 pb-3 small text-muted mb-0">Nothing is waiting for clients.</p>{% endif %}
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="rs-card overflow-hidden h-100">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Recently completed</h2></div>
+      {% for t in done %}
+        <div class="px-4 py-2 border-top small d-flex gap-2"><i class="bi bi-check-circle-fill text-success"></i>
+          <span><a href="{{ t.get_absolute_url }}" class="text-decoration-none fw-semibold">{{ t.client.name }}</a> · {{ t.service.name }} · {{ t.period_label }}
+          <span class="d-block text-muted">{{ t.completed_at|date:"d-m-Y" }}{% if t.filing_reference %} · ARN <span class="mono">{{ t.filing_reference }}</span>{% endif %}</span></span></div>
+      {% empty %}<p class="px-4 pb-3 small text-muted mb-0">Nothing completed in the last 14 days.</p>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

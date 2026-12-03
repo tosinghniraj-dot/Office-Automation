@@ -4,9 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Dashboard{% endblock %} — {{ brand.name }}</title>
-  <script>
-    try { var t = localStorage.getItem('rs-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t); } catch (e) {}
-  </script>
+  <script src="{% static 'theme-init.js' %}"></script>
   <link href="{% static 'vendor/fonts/fonts.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
@@ -26,25 +24,39 @@
     <a href="{% url 'dashboard' %}" class="rs-nav {% nav_active 'dashboard' %}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
 
     <div class="rs-navhead">Work</div>
+    <a href="{% url 'work:my' %}" class="rs-nav {% nav_active 'work:my' %}"><i class="bi bi-kanban"></i><span>My work</span>{% if nav.my_open %}<span class="rs-count">{{ nav.my_open }}</span>{% endif %}</a>
+    <a href="{% url 'work:tasks' %}" class="rs-nav {% nav_active 'work:tasks' 'work:task' 'work:task_create' %}"><i class="bi bi-list-check"></i><span>All tasks</span></a>
+    <a href="{% url 'work:inout' %}" class="rs-nav {% nav_active 'work:inout' %}"><i class="bi bi-arrow-left-right"></i><span>In-Out register</span></a>
+    <a href="{% url 'work:timesheet' %}" class="rs-nav {% nav_active 'work:timesheet' 'work:time_' %}"><i class="bi bi-stopwatch"></i><span>Timesheet</span></a>
     <a href="{% url 'compliance:calendar' %}" class="rs-nav {% nav_active 'compliance:calendar' %}"><i class="bi bi-calendar-check"></i><span>Compliance calendar</span></a>
     <a href="{% url 'clients:dsc_register' %}" class="rs-nav {% nav_active 'clients:dsc_register' %}"><i class="bi bi-usb-drive"></i><span>DSC register</span>{% if nav.dsc_alerts %}<span class="rs-count">{{ nav.dsc_alerts }}</span>{% endif %}</a>
+    {% if user.can_edit_masters %}
+    <div class="rs-navhead">Office control</div>
+    <a href="{% url 'work:outbox' %}" class="rs-nav {% nav_active 'work:outbox' %}"><i class="bi bi-envelope-paper"></i><span>Outbox</span>{% if nav.held %}<span class="rs-count">{{ nav.held }}</span>{% endif %}</a>
+    <a href="{% url 'work:leave' %}" class="rs-nav {% nav_active 'work:leave' %}"><i class="bi bi-calendar-x"></i><span>Staff leave</span></a>
+    {% if user.is_partner %}<a href="{% url 'work:approvals' %}" class="rs-nav {% nav_active 'work:approvals' %}"><i class="bi bi-check2-square"></i><span>Time approvals</span>{% if nav.unapproved %}<span class="rs-count">{{ nav.unapproved }}</span>{% endif %}</a>{% endif %}
+    {% endif %}
 
     <div class="rs-navhead">Masters</div>
     <a href="{% url 'clients:list' %}" class="rs-nav {% nav_active 'clients:list' 'clients:detail' 'clients:create' 'clients:update' 'clients:import' %}"><i class="bi bi-buildings"></i><span>Clients</span></a>
     <a href="{% url 'accounts:list' %}" class="rs-nav {% nav_active 'accounts:' %}"><i class="bi bi-people"></i><span>Staff</span></a>
     <a href="{% url 'compliance:services' %}" class="rs-nav {% nav_active 'compliance:services' 'compliance:service_create' 'compliance:service_update' %}"><i class="bi bi-ui-checks-grid"></i><span>Service catalogue</span></a>
     <a href="{% url 'compliance:overrides' %}" class="rs-nav {% nav_active 'compliance:overrides' 'compliance:override_create' 'compliance:override_update' %}"><i class="bi bi-calendar2-plus"></i><span>Due date extensions</span></a>
+    <a href="{% url 'work:doctypes' %}" class="rs-nav {% nav_active 'work:doctypes' 'work:doctype_' %}"><i class="bi bi-file-earmark-text"></i><span>Document types</span></a>
+    <a href="{% url 'clients:custom_fields' %}" class="rs-nav {% nav_active 'clients:custom_fields' 'clients:custom_field_' %}"><i class="bi bi-input-cursor-text"></i><span>Client fields</span></a>
 
     {% if user.is_partner %}
     <div class="rs-navhead">Setup</div>
     <a href="{% url 'firm_settings' %}" class="rs-nav {% nav_active 'firm_settings' %}"><i class="bi bi-gear"></i><span>Firm settings</span></a>
+    <a href="{% url 'work:office_settings' %}" class="rs-nav {% nav_active 'work:office_settings' %}"><i class="bi bi-sliders"></i><span>Automation settings</span></a>
     <a href="{% url 'activity_log' %}" class="rs-nav {% nav_active 'activity_log' %}"><i class="bi bi-journal-text"></i><span>Audit trail</span></a>
     {% endif %}
+    <a href="{% url 'connect' %}" class="rs-nav {% nav_active 'connect' %}"><i class="bi bi-qr-code"></i><span>Connect devices</span></a>
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 1 — Masters</div>
-        <div class="d">Tasks, timesheets and the CEO report come in Phase 2 and 3.</div>
+        <div class="t">Phase 2 — Work engine</div>
+        <div class="d">Email and WhatsApp sending come in Phase 3; reminders wait in the Outbox until then.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>
@@ -101,7 +113,7 @@
     <div class="rs-toast {% if cat == 'error' %}danger{% elif cat == 'success' or cat == 'warning' %}{{ cat }}{% else %}info{% endif %}" role="{% if cat == 'error' %}alert{% else %}status{% endif %}" data-keep="{% if cat == 'error' or cat == 'warning' %}1{% else %}0{% endif %}">
       <i class="bi lead {% if cat == 'success' %}bi-check-circle-fill{% elif cat == 'error' %}bi-exclamation-octagon-fill{% elif cat == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
       <div>{{ m }}</div>
-      <button type="button" class="x" aria-label="Close" onclick="this.parentElement.remove()">&times;</button>
+      <button type="button" class="x" aria-label="Close">&times;</button>
     </div>
     {% endwith %}
   {% endfor %}
