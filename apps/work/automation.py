@@ -163,15 +163,17 @@ def backup_database(today, cfg, keep=30):
     return target
 
 
-def run(today=None, force=False, backup=True):
-    """One automation run. Returns a summary dict. `force` runs even when automation is switched off."""
+def run(today=None, force=False, backup=True, now=None):
+    """One automation run. Returns a summary dict. `force` runs even when automation is switched off.
+    `now` (default: the current time) decides sending hours and the daily-report hour."""
     if not _lock.acquire(blocking=False):
         return {"skipped": "another run is in progress"}
     try:
         cfg = OfficeSettings.get()
         if not cfg.automation_enabled and not force:
             return {"skipped": "automation is switched off"}
-        today = today or timezone.localdate()
+        now = now or timezone.now()
+        today = today or timezone.localdate(now)
         if cfg.task_start_date is None:
             # first run: start from the beginning of this month, so years of old history are not created
             cfg.task_start_date = today.replace(day=1)
@@ -185,9 +187,9 @@ def run(today=None, force=False, backup=True):
         from apps.comms import sender
         from apps.reports.daily import queue_daily_report
 
-        summary["daily_report"] = queue_daily_report(timezone.localtime())
+        summary["daily_report"] = queue_daily_report(timezone.localtime(now))
         try:
-            summary["email"] = sender.send_queued()
+            summary["email"] = sender.send_queued(now)
         except Exception as exc:  # sending must never stop the rest of the automation
             logger.exception("Email sending failed")
             summary["email"] = {"error": str(exc)}

@@ -20,6 +20,16 @@ from .test_work import TODAY, EngineBase
 
 IST = ZoneInfo("Asia/Kolkata")
 NOON = datetime(2026, 12, 4, 12, 0, tzinfo=IST)
+# Automation runs in these tests happen before office hours, so nothing is sent until a test calls the sender
+# itself — the results must not depend on the time of day at which the tests are run.
+EARLY = datetime(2026, 12, 4, 7, 0, tzinfo=IST)
+
+
+def run_automation_before_hours():
+    """Run the automation at EARLY; what it queues is due from EARLY (the model's send_after default reads the
+    real clock, which a frozen timezone.now does not reach)."""
+    automation.run(today=TODAY, force=True, backup=False, now=EARLY)
+    OutgoingMessage.objects.update(send_after=EARLY)
 
 
 def setup_mail(**kw):
@@ -33,9 +43,10 @@ def setup_mail(**kw):
 
 
 @mock.patch.dict(os.environ, {"OFFICE_SMTP_PASSWORD": "app-password"})
+@mock.patch("django.utils.timezone.now", new=lambda: EARLY)  # the clock stands at EARLY; tests send at NOON
 class EmailEngineTests(EngineBase):
     def test_nothing_sent_until_set_up(self):
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         m = OutgoingMessage.objects.get(kind="REMINDER")
         self.assertEqual(m.status, OutgoingMessage.Status.HELD)  # email off → waits in the Outbox
         self.assertEqual(sender.send_queued(NOON)["skipped"], "Email sending is switched off")
@@ -45,7 +56,7 @@ class EmailEngineTests(EngineBase):
         setup_mail()
         self.c.mobile = "9876543210"
         self.c.save()
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         email = OutgoingMessage.objects.get(kind="REMINDER", channel="EMAIL")
         wa = OutgoingMessage.objects.get(kind="REMINDER", channel="WHATSAPP")
         self.assertEqual(wa.status, OutgoingMessage.Status.HELD)
@@ -59,14 +70,14 @@ class EmailEngineTests(EngineBase):
 
     def test_test_mode_redirects_every_email(self):
         setup_mail(test_mode=True)
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         sender.send_queued(NOON)
         self.assertEqual(mail.outbox[0].to, ["test@example.com"])
         self.assertTrue(mail.outbox[0].subject.startswith("[TEST for client@example.com]"))
 
     def test_sending_hours_and_daily_limit(self):
         setup_mail(daily_limit=1)
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         night = NOON.replace(hour=22)
         self.assertEqual(sender.send_queued(night)["skipped"], "outside sending hours")
         OutgoingMessage.objects.create(dedupe_key="x1", kind="ACK", channel="EMAIL", to="a@example.com", client=self.c,
@@ -76,7 +87,7 @@ class EmailEngineTests(EngineBase):
 
     def test_reminder_cancelled_if_data_arrived_before_sending(self):
         setup_mail()
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         email = OutgoingMessage.objects.get(kind="REMINDER", channel="EMAIL")
         Task.objects.filter(pk=email.task_id).update(stage=Stage.RECEIVED)  # e.g. changed outside the In-Out flow
         self.assertEqual(sender.send_queued(NOON)["cancelled"], 1)
@@ -86,7 +97,7 @@ class EmailEngineTests(EngineBase):
 
     def test_failure_retries_then_fails(self):
         setup_mail()
-        automation.run(today=TODAY, force=True, backup=False)
+        run_automation_before_hours()
         email = OutgoingMessage.objects.get(kind="REMINDER", channel="EMAIL")
         with mock.patch("django.core.mail.EmailMessage.send", side_effect=OSError("connection refused")):
             for i in range(3):
@@ -124,7 +135,7 @@ class TemplateTests(EngineBase):
         self.assertTrue(MessageTemplate.objects.filter(kind="ACK", channel="WHATSAPP").exists())
 
     def test_manual_reminder_from_task(self):
-        automation.run(today=TODAY, force=True, backup=False)
+        automation.run(today=TODAY, force=True, backup=False, now=EARLY)
         t = Task.objects.get(client_service=self.cs_3b, period_key="2026-11")
         self.assertEqual(workflow.remind_now(t, self.rahul), 1)  # email only; client has no mobile
         self.assertTrue(OutgoingMessage.objects.filter(task=t, dedupe_key__startswith="man:").exists())
@@ -132,7 +143,7 @@ class TemplateTests(EngineBase):
 
 class ReportPageTests(EngineBase):
     def test_reports_and_settings_pages(self):
-        automation.run(today=TODAY, force=True, backup=False)
+        automation.run(today=TODAY, force=True, backup=False, now=EARLY)
         self.client.force_login(self.partner)
         for name in ("reports:daily", "reports:monthly", "comms:settings", "comms:templates"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)

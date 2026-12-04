@@ -166,13 +166,22 @@ class LeaveAndOverrideTests(EngineBase):
         allocate(adv, self.partner, override_user=self.anita, reason="Knows the client's advance tax working")
         self.assertTrue(adv.allocation_locked)
         leave = StaffLeave.objects.create(user=self.anita, start=TODAY, end=TODAY + timedelta(days=10))
-        moved, locked = reallocate_for_leave(leave, self.partner)
+        moved, locked = reallocate_for_leave(leave, self.partner, today=TODAY)
         tds.refresh_from_db()
         adv.refresh_from_db()
         self.assertIn(tds, moved)
         self.assertEqual(tds.assigned_to, self.rahul)
         self.assertEqual(locked, [adv])
         self.assertEqual(adv.assigned_to, self.anita)
+
+    def test_leave_already_over_moves_nothing(self):
+        self.run_engine()
+        tds = Task.objects.get(client_service=self.cs_tds, period_key="2026-11")
+        before = tds.assigned_to
+        leave = StaffLeave.objects.create(user=before, start=TODAY - timedelta(days=10), end=TODAY - timedelta(days=1))
+        self.assertEqual(reallocate_for_leave(leave, self.partner, today=TODAY), ([], []))
+        tds.refresh_from_db()
+        self.assertEqual(tds.assigned_to, before)
 
 
 class TimeAndAccessTests(EngineBase):

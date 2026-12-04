@@ -136,8 +136,12 @@ def allocate(task, actor=None, override_user=None, reason="", today=None):
     return task.assigned_to
 
 
-def reallocate_for_leave(leave: StaffLeave, actor=None):
-    """Move the open, unlocked work of a staff member on leave. Returns (moved, locked_left)."""
+def reallocate_for_leave(leave: StaffLeave, actor=None, today=None):
+    """Move the open, unlocked work of a staff member on leave. Returns (moved, locked_left).
+    A leave that is already over moves nothing."""
+    today = today or timezone.localdate()
+    if leave.end < today:
+        return [], []
     tasks = Task.objects.filter(
         assigned_to=leave.user, stage__in=[Stage.WAITING, Stage.RECEIVED, Stage.IN_PROGRESS],
         due_date__lte=leave.end + timedelta(days=3),
@@ -151,7 +155,7 @@ def reallocate_for_leave(leave: StaffLeave, actor=None):
         t.assigned_to = None
         t.save(update_fields=["assigned_to"])
         # rank as of the first leave day, so the person on leave is not eligible
-        new = allocate(t, actor, today=max(leave.start, timezone.localdate()))
+        new = allocate(t, actor, today=max(leave.start, today))
         _event(t, actor, f"Moved from {old} (on leave {leave.start:%d-%m}–{leave.end:%d-%m}) to {new or 'nobody'}")
         moved.append(t)
     return moved, locked
