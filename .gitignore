@@ -16,3 +16,4 @@ db.sqlite3-wal
 db.sqlite3-shm
 server.pid
 logs/
+mail_attachments/

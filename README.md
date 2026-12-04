@@ -9,8 +9,9 @@ The firm's own web application for running the CA office: clients, compliance du
 | 1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | Done |
 | 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
 | **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
-| **3.5 – WhatsApp Business** | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | **This release** |
-| 3.6 – Later in 3 | Reading client replies from the mailbox (IMAP), SMS to staff (after DLT) | Next |
+| 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
+| **3.6 – Client mail** | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | **This release** |
+| 3.7 – Later | SMS to staff (after DLT) | On hold |
 | 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
 | 5 – Integration | MyTask history import, Tally export | |
 
@@ -26,6 +27,24 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 3.6 adds (Client mail)
+
+1. **Reading the office mailbox** (*Mail settings → Reading client emails*, Partner only), every 5 minutes by
+   default, with the same Gmail App Password used for sending. It is **read-only**: nothing is marked read, moved or
+   deleted, so the mailbox looks the same in Gmail. The first read starts from that moment — old mail is not copied.
+2. **Only client mail is kept:** a reply to an email the app sent (recognised by its Message-ID, so the task is known
+   too), or an email from a client's or client contact's address. Other mail, auto-replies and the office's own
+   emails are left alone (data minimisation — DPDP Act, 2023).
+3. **Client mail** (*Office control*): client, task, the **suggested document** (from words in the subject and file
+   names — set them on *Document types*), the email text and its attachments. Check, then **Record**: it goes into
+   the In-Out register and moves the waiting work, stops reminders and acknowledges — nothing is recorded without a
+   person confirming. Or **Ignore**.
+4. **Attachments** are kept in `mail_attachments\` on the server (up to 25 MB per email by default) and open as a
+   download from the app; larger emails are listed and opened from the mailbox. Include `mail_attachments\` in the
+   weekly copy to a pen drive — the daily backup covers the database only.
+5. **Microsoft 365 / Outlook:** Microsoft allows mailbox reading only with Microsoft sign-in (OAuth), which is not
+   supported yet; sending through Outlook still works. Gmail / Google Workspace works.
 
 ## What Phase 3.5 adds (WhatsApp Business)
 
@@ -137,11 +156,13 @@ PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve ov
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-91 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+103 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
 lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
 review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
 stale reminders), templates, reports, WhatsApp Business (Meta template text, consent, sending rules, refusals and
-retries, webhook signature, delivery ticks, replies and STOP), and that every page opens for the right roles.
+retries, webhook signature, delivery ticks, replies and STOP), client mail (read-only reading from "now", reply and
+address matching, skipped mail, document suggestion, attachments, recording), and that every page opens for the right
+roles.
 
 ## Layout
 
@@ -153,7 +174,8 @@ apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Ex
 apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
 apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
 apps/comms/        mail and WhatsApp settings, message templates (render.py), email engine (sender.py),
-                   WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies
+                   WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies,
+                   client mail reader (mailreader.py)
 apps/reports/      daily and monthly office reports (daily.py)
 serve.py           office-PC server (waitress + automation thread)
 windows/           install / start / stop / autostart / firewall scripts

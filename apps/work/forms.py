@@ -93,7 +93,7 @@ class LeaveForm(StyledFormMixin, forms.ModelForm):
 class DocumentTypeForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = DocumentType
-        fields = ["name", "services", "order", "is_active"]
+        fields = ["name", "keywords", "services", "order", "is_active"]
         widgets = {"services": forms.CheckboxSelectMultiple}
 
 

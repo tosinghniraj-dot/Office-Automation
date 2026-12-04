@@ -43,6 +43,9 @@ def shell(request):
                 from apps.comms.models import WhatsAppInbound
 
                 nav["wa_replies"] = WhatsAppInbound.objects.filter(handled=False).count()
+                from apps.comms.models import InboundEmail
+
+                nav["client_mail"] = InboundEmail.objects.filter(status=InboundEmail.Status.NEW).count()
             if user.is_partner:
                 nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
         except Exception:  # pragma: no cover

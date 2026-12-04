@@ -151,6 +151,10 @@ class DocumentType(models.Model):
         Service, blank=True, related_name="document_types",
         help_text="Work this document is for. Receiving it moves the waiting tasks of these services.",
     )
+    keywords = models.CharField(
+        max_length=255, blank=True,
+        help_text="Comma-separated words that, in a client's email subject or file names, suggest this document "
+                  "(e.g. sales, gstr1, outward). Used to pre-fill Client mail.")
     is_active = models.BooleanField(default=True)
     order = models.PositiveSmallIntegerField(default=10)
 
@@ -241,6 +245,8 @@ class OutgoingMessage(models.Model):
                                            help_text="WhatsApp message id given by Meta")
     delivery_status = models.CharField(max_length=10, blank=True, help_text="WhatsApp: sent / delivered / read / failed")
     delivery_updated_at = models.DateTimeField(null=True, blank=True)
+    email_message_id = models.CharField(max_length=255, blank=True, db_index=True,
+                                        help_text="Email: the Message-ID it was sent with, to recognise replies")
 
     class Meta:
         ordering = ["-created_at", "-pk"]

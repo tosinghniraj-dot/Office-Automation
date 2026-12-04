@@ -34,6 +34,7 @@
     <div class="rs-navhead">Office control</div>
     <a href="{% url 'work:outbox' %}" class="rs-nav {% nav_active 'work:outbox' %}"><i class="bi bi-envelope-paper"></i><span>Outbox</span>{% if nav.held %}<span class="rs-count">{{ nav.held }}</span>{% endif %}</a>
     <a href="{% url 'work:leave' %}" class="rs-nav {% nav_active 'work:leave' %}"><i class="bi bi-calendar-x"></i><span>Staff leave</span></a>
+    <a href="{% url 'comms:client_mail' %}" class="rs-nav {% nav_active 'comms:client_mail' %}"><i class="bi bi-inbox"></i><span>Client mail</span>{% if nav.client_mail %}<span class="rs-count">{{ nav.client_mail }}</span>{% endif %}</a>
     <a href="{% url 'comms:whatsapp_replies' %}" class="rs-nav {% nav_active 'comms:whatsapp_replies' %}"><i class="bi bi-whatsapp"></i><span>WhatsApp replies</span>{% if nav.wa_replies %}<span class="rs-count">{{ nav.wa_replies }}</span>{% endif %}</a>
     <a href="{% url 'comms:templates' %}" class="rs-nav {% nav_active 'comms:templates' 'comms:template_edit' %}"><i class="bi bi-chat-square-text"></i><span>Message templates</span></a>
     {% if user.is_partner %}<a href="{% url 'work:approvals' %}" class="rs-nav {% nav_active 'work:approvals' %}"><i class="bi bi-check2-square"></i><span>Time approvals</span>{% if nav.unapproved %}<span class="rs-count">{{ nav.unapproved }}</span>{% endif %}</a>{% endif %}
@@ -62,8 +63,8 @@
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 3.5 — WhatsApp Business</div>
-        <div class="d">Email goes out automatically once Mail settings are done. WhatsApp goes automatically to clients who agreed, once Meta approves the templates; otherwise it is click-to-send from the Outbox.</div>
+        <div class="t">Phase 3.6 — Client mail</div>
+        <div class="d">Clients' emails are read from the office mailbox and listed under Client mail; one click records them in the In-Out register.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>

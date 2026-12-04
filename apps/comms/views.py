@@ -5,16 +5,17 @@ import os
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from apps.comms import sender, whatsapp
-from apps.comms.forms import MailSettingsForm, TemplateForm, TestEmailForm, TestWhatsAppForm, WhatsAppSettingsForm
-from apps.comms.models import MailSettings, MessageTemplate, WhatsAppInbound, WhatsAppSettings
+from apps.comms import mailreader, sender, whatsapp
+from apps.comms.forms import (MailSettingsForm, RecordEmailForm, TemplateForm, TestEmailForm, TestWhatsAppForm,
+                              WhatsAppSettingsForm)
+from apps.comms.models import InboundEmail, MailSettings, MessageTemplate, WhatsAppInbound, WhatsAppSettings
 from apps.comms.render import DEFAULTS, KIND_LABELS, PLACEHOLDERS, fill, firm_context
 from apps.core import audit
 from apps.core.models import ActivityLog
@@ -45,8 +46,10 @@ def mail_settings(request):
                                        f"Use 'Queue held emails' if they should go out now.")
         return redirect("comms:settings")
     ok, why = cfg.ready
+    read_ok, read_why = cfg.read_ready
     return render(request, "comms/settings.html", {
         "form": form, "cfg": cfg, "ready": ok, "why": why, "has_password": bool(cfg.password()),
+        "read_ok": read_ok, "read_why": read_why,
         "test_form": TestEmailForm(initial={"to": cfg.test_address or request.user.email}),
         "held_emails": OutgoingMessage.objects.filter(channel="EMAIL", status=OutgoingMessage.Status.HELD).exclude(to="").count(),
         "failed": OutgoingMessage.objects.filter(status=OutgoingMessage.Status.FAILED).count(),
@@ -63,6 +66,22 @@ def send_test(request):
         audit.log(request.user, ActivityLog.Action.OTHER, model="Mail settings", note=text)
     else:
         messages.error(request, "Enter a valid email address.")
+    return redirect("comms:settings")
+
+
+@require_POST
+def read_now(request):
+    _need_partner(request.user)
+    result = mailreader.read_mailbox(force=True)
+    if result.get("skipped"):
+        messages.info(request, f"Not read: {result['skipped']}.")
+    elif result.get("error"):
+        messages.error(request, result["error"])
+    else:
+        messages.success(request, f"{result['read']} new email(s) looked at; {result['kept']} from clients "
+                                  f"listed under Client mail."
+                         + (" (First read: the mailbox was marked as read up to now — older emails are not "
+                            "copied.)" if "started_from_uid" in result else ""))
     return redirect("comms:settings")
 
 
@@ -248,3 +267,71 @@ def whatsapp_webhook(request):
     result = whatsapp.handle_webhook(payload)
     logger.info("WhatsApp webhook at %s: %s", timezone.localtime(), result)
     return HttpResponse("ok", content_type="text/plain")
+
+
+
+# ── Client mail (Phase 3.6) ──
+
+def _need_editor(user):
+    if not user.can_edit_masters:
+        raise PermissionDenied
+
+
+def client_mail(request):
+    _need_editor(request.user)
+    status = request.GET.get("status", "NEW")
+    rows = InboundEmail.objects.select_related("client", "task__service", "suggested_document", "inout_entry")
+    if status in InboundEmail.Status.values:
+        rows = rows.filter(status=status)
+    page = Paginator(rows, 30).get_page(request.GET.get("page"))
+    for r in page:
+        r.form = RecordEmailForm(prefix=f"m{r.pk}", initial={
+            "client": r.client_id, "document_type": r.suggested_document_id,
+            "period_key": r.task.period_key if r.task else ""})
+    cfg = MailSettings.get()
+    ok, why = cfg.read_ready
+    counts = {s: InboundEmail.objects.filter(status=s).count() for s in InboundEmail.Status.values}
+    return render(request, "comms/client_mail.html", {
+        "page": page, "status": status, "statuses": InboundEmail.Status.choices, "counts": counts,
+        "read_ok": ok, "read_why": why, "cfg": cfg})
+
+
+@require_POST
+def client_mail_detail(request, pk):
+    """Record in the In-Out register, or ignore."""
+    _need_editor(request.user)
+    inbound = get_object_or_404(InboundEmail, pk=pk)
+    back = f"{reverse('comms:client_mail')}?status=NEW"
+    if inbound.status != InboundEmail.Status.NEW:
+        messages.info(request, "This email was already dealt with.")
+        return redirect(back)
+    if request.POST.get("action") == "ignore":
+        inbound.status, inbound.handled_by, inbound.handled_at = InboundEmail.Status.IGNORED, request.user, timezone.now()
+        inbound.save(update_fields=["status", "handled_by", "handled_at"])
+        audit.log(request.user, ActivityLog.Action.UPDATE, inbound, note="Client mail ignored")
+        messages.success(request, "Marked as ignored.")
+        return redirect(back)
+    form = RecordEmailForm(request.POST, prefix=f"m{pk}")
+    if not form.is_valid():
+        messages.error(request, "Choose the client and the document. " + " ".join(
+            f"{form.fields[f].label}: {e[0]}" for f, e in form.errors.items() if f in form.fields))
+        return redirect(back)
+    entry, moved = mailreader.record(inbound, request.user, form.cleaned_data["client"],
+                                     form.cleaned_data["document_type"], form.cleaned_data["period_key"])
+    if moved:
+        messages.success(request, f"Recorded in the In-Out register. {len(moved)} task(s) moved to 'Data received' "
+                                  f"and allocated; reminders stopped; acknowledgement prepared.")
+    else:
+        messages.info(request, f"Recorded in the In-Out register. {entry.result}")
+    return redirect(back)
+
+
+def client_mail_file(request, pk, index):
+    _need_editor(request.user)
+    inbound = get_object_or_404(InboundEmail, pk=pk)
+    path = mailreader.attachment_path(inbound, index)
+    if path is None:
+        raise Http404("This attachment was not kept on the server — open the email in the mailbox.")
+    audit.log(request.user, ActivityLog.Action.OTHER, inbound, note=f"Opened attachment {path.name}"[:255])
+    # always as a download, never shown inside the app's pages
+    return FileResponse(path.open("rb"), as_attachment=True, filename=inbound.attachments[index]["name"])

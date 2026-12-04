@@ -5,7 +5,7 @@
   <div>
     <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Mail settings</div>
     <h1>Mail settings</h1>
-    <div class="sub">How the office mailbox sends reminders, acknowledgements and the daily report. WhatsApp stays click-to-send from the Outbox.</div>
+    <div class="sub">How the office mailbox sends reminders, acknowledgements and the daily report, and reads clients' emails. WhatsApp has its own <a href="{% url 'comms:whatsapp' %}">settings</a>.</div>
   </div>
 </div>
 
@@ -32,6 +32,11 @@
       <div class="row g-3 mb-4">{% for name in "send_from_hour send_until_hour daily_limit"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
       <div class="rs-section-title">Daily report to Partners</div>
       <div class="row g-3 mb-2">{% for name in "daily_report_enabled daily_report_hour daily_report_to"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="rs-section-title mt-4">Reading client emails (IMAP)</div>
+      <p class="small mb-2">{% if read_ok %}<span class="rs-chip chip-green">Reading</span> every {{ cfg.read_every_minutes }} min{% else %}<span class="rs-chip chip-grey">Not reading</span> {{ read_why }}.{% endif %}
+        {% if cfg.last_read_result %}<br><span class="text-muted">Last read: {{ cfg.last_read_result }}</span>{% endif %}</p>
+      <div class="row g-3 mb-2">{% for name in "read_enabled imap_host imap_folder read_every_minutes save_attachments attachment_limit_mb"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <p class="small text-muted mb-0">Read-only: nothing in the mailbox is marked read, moved or deleted. Only emails from a client's (or client contact's) address, or replies to the office's emails, are listed — the first read starts from that moment. Uses the same mailbox and App Password as sending{% if cfg.reply_to %}; note that clients' replies go to <b>{{ cfg.reply_to }}</b> (Reply-to), which is not read{% endif %}.</p>
       <div class="border-top pt-3 mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save mail settings</button></div>
     </form>
   </div>
@@ -42,6 +47,8 @@
         {% for field in test_form %}<label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endfor %}
         <button class="btn btn-light w-100 mt-2"><i class="bi bi-envelope-check me-1"></i>Send test email now</button></form>
       {% if cfg.last_test %}<div class="small text-muted mt-2">{{ cfg.last_test }}</div>{% endif %}
+      <form method="post" action="{% url 'comms:read_now' %}" class="mt-3">{% csrf_token %}
+        <button class="btn btn-light w-100"><i class="bi bi-inbox me-1"></i>Read client emails now</button></form>
       {% if held_emails %}
       <form method="post" action="{% url 'comms:release_held' %}" class="mt-3">{% csrf_token %}
         <div class="small mb-1">{{ held_emails }} email(s) are waiting in the Outbox from before sending was set up.</div>
