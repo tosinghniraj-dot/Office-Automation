@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit {{ object.name }}{% else %}Add service{% endif %}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'compliance:services' %}">Service catalogue</a> / {% if object %}{{ object.code }}{% else %}New{% endif %}</div>
+    <h1>{% if object %}Edit {{ object.name }}{% else %}Add a service{% endif %}</h1>
+    <div class="sub">Due date = the due day of the month that is “months after period end” after the period's last month. Day 31 means the last day of that month. For annual services the period is the financial year (April–March).</div>
+  </div>
+  {% if object and user.can_edit_masters %}<div class="ms-auto"><a class="btn btn-light" href="{% url 'compliance:service_delete' object.pk %}"><i class="bi bi-trash me-1 text-danger"></i>Delete</a></div>{% endif %}
+</div>
+{% if object %}<div class="rs-card rs-card-pad mb-3 small"><b>Current rule:</b> {{ object.rule_text }}{% with n=object.client_services.count %}{% if n %} · used by {{ n }} client services{% endif %}{% endwith %}</div>{% endif %}
+<form method="post" class="rs-card rs-card-pad" style="max-width: 1100px" novalidate>
+  {% csrf_token %}
+  {% include "includes/_form.html" %}
+  <div class="d-flex gap-2 border-top pt-3 mt-4"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button><a class="btn btn-light" href="{% url 'compliance:services' %}">Cancel</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Outbox{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Outbox</div>
+    <h1>Outbox</h1>
+    <div class="sub">Reminders, acknowledgements and escalations prepared by the automation. Emails go out automatically once <a href="{% url 'comms:settings' %}">Mail settings</a> are complete. WhatsApp messages are click-to-send: open the message in WhatsApp, send it, then mark it sent.</div>
+  </div>
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for value, label in statuses %}
+  <a class="rs-chip {% if status == value %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?status={{ value }}">{{ label }} · {{ counts|get_item:value|default:0 }}</a>
+  {% endfor %}
+  <a class="rs-chip {% if status == 'all' %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?status=all">All</a>
+  <span class="ms-auto"></span>
+  <a class="rs-chip {% if request.GET.channel == 'WHATSAPP' %}chip-green{% else %}chip-grey{% endif %} text-decoration-none" href="?status=HELD&channel=WHATSAPP"><i class="bi bi-whatsapp"></i> WhatsApp to send</a>
+</div>
+<section class="rs-card overflow-hidden">
+  {% for m in page %}
+  <article class="px-4 py-3 {% if not forloop.first %}border-top{% endif %}">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="rs-chip {% if m.channel == 'WHATSAPP' %}chip-green{% elif m.channel == 'SMS' %}chip-purple{% else %}chip-blue{% endif %}">{{ m.get_channel_display }}</span>
+      <span class="rs-chip chip-grey">{{ m.get_kind_display }}</span>
+      <b>{{ m.subject }}</b>
+      <span class="ms-auto small text-muted">{{ m.created_at|date:"d-m-Y H:i" }}</span>
+    </div>
+    <div class="small mt-1">To: {% if m.to %}<span class="mono">{{ m.to }}</span>{% else %}<span class="rs-chip chip-amber">No {% if m.channel == 'EMAIL' %}email{% else %}mobile{% endif %} on record — update the client or call them</span>{% endif %}
+      {% if m.client %} · <a href="{{ m.client.get_absolute_url }}">{{ m.client.name }}</a>{% endif %}{% if m.task %} · <a href="{{ m.task.get_absolute_url }}">task</a>{% endif %}
+      {% if m.cancel_reason %} · <span class="text-muted">{{ m.cancel_reason }}</span>{% endif %}
+      {% if m.sent_at %} · <span class="text-success">sent {{ m.sent_at|date:"d-m-Y H:i" }}{% if m.sent_to and m.sent_to != m.to %} to {{ m.sent_to }} (test){% endif %}</span>{% endif %}
+      {% if m.last_error %}<div class="text-danger">Attempt {{ m.attempts }}: {{ m.last_error }}</div>{% endif %}</div>
+    <details class="mt-2"><summary class="small">Message text</summary><pre class="rs-msg">{{ m.body }}</pre></details>
+    {% if m.status == 'FAILED' %}
+    <form method="post" action="{% url 'work:outbox_action' m.pk %}" class="mt-2">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-light" name="action" value="retry"><i class="bi bi-arrow-repeat me-1"></i>Try again</button></form>
+    {% endif %}
+    {% if m.status == 'HELD' or m.status == 'QUEUED' %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      {% if m.wa_link %}<a class="btn btn-sm btn-light" href="{{ m.wa_link }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i>Open in WhatsApp</a>{% endif %}
+      {% if m.mail_link %}<a class="btn btn-sm btn-light" href="{{ m.mail_link }}"><i class="bi bi-envelope me-1"></i>Open in mail</a>{% endif %}
+      <form method="post" action="{% url 'work:outbox_action' m.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-light" name="action" value="sent"><i class="bi bi-check2 me-1"></i>Mark sent</button></form>
+      <form method="post" action="{% url 'work:outbox_action' m.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-light text-danger" name="action" value="cancel"><i class="bi bi-x-lg me-1"></i>Cancel</button></form>
+    </div>
+    {% endif %}
+  </article>
+  {% empty %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No messages here</div><div>Reminders are prepared on the reminder days set for each service.</div></div>
+  {% endfor %}
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}

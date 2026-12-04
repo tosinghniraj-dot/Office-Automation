@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Firm settings{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div><div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Firm settings</div>
+  <h1>Firm settings</h1><div class="sub">The firm's own details. Shown in the app now, and printed on invoices from Phase 4.</div></div></div>
+<form method="post" class="rs-card rs-card-pad" style="max-width: 1100px" novalidate>{% csrf_token %}{% include "includes/_form.html" %}
+  <div class="d-flex gap-2 border-top pt-3 mt-4"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button></div></form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Client fields{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Client fields</div>
+    <h1>Extra client fields</h1>
+    <div class="sub">Add your own fields to every client — e.g. "Tally company code", "Bank", "Referred by". They appear on the client form under "Other details".</div>
+  </div>
+  {% if user.can_edit_masters %}<div class="ms-auto"><a class="btn btn-primary" href="{% url 'clients:custom_field_create' %}"><i class="bi bi-plus-lg me-1"></i>New field</a></div>{% endif %}
+</div>
+<section class="rs-card overflow-hidden">
+  {% if fields %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Field</th><th>Type</th><th>Required</th><th>Order</th><th class="pe-4"></th></tr></thead>
+    <tbody>{% for f in fields %}
+      <tr class="{% if not f.is_active %}text-muted{% endif %}"><td class="ps-4 fw-semibold">{{ f.label }}{% if f.help_text %}<div class="small text-muted fw-normal">{{ f.help_text }}</div>{% endif %}</td>
+        <td class="small">{{ f.get_kind_display }}{% if f.choices %}<div class="text-muted">{{ f.choices }}</div>{% endif %}</td>
+        <td class="small">{{ f.required|yesno:"Yes,No" }}</td><td class="small">{{ f.order }}</td>
+        <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}<a class="btn btn-sm btn-light" href="{% url 'clients:custom_field_update' f.pk %}" aria-label="Edit {{ f.label }}"><i class="bi bi-pencil"></i></a>
+          <a class="btn btn-sm btn-light" href="{% url 'clients:custom_field_delete' f.pk %}" aria-label="Delete {{ f.label }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No extra fields</div><div>The standard client fields are in use.</div></div>{% endif %}
+</section>
+{% endblock %}

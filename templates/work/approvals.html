@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Time approvals{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Time approvals</div>
+    <h1>Time approvals</h1>
+    <div class="sub">Approved entries are locked: staff can no longer change them, and they feed billing and profitability. Unlock an entry if it needs correction.</div>
+  </div>
+</div>
+{% for staff, entries in by_user.items %}
+<form method="post" class="rs-card overflow-hidden mb-3">{% csrf_token %}
+  <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">{{ staff }}</h2><span class="rs-chip chip-grey">{{ entries|length }}</span>
+    <button class="btn btn-sm btn-success ms-auto"><i class="bi bi-check2-all me-1"></i>Approve ticked</button></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4" style="width: 40px"></th><th>Date</th><th>Work</th><th>Kind</th><th class="text-end pe-4">Time</th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr><td class="ps-4"><input class="form-check-input" type="checkbox" name="ids" value="{{ e.pk }}" checked aria-label="Approve entry of {{ e.date|date:'d-m-Y' }}"></td>
+        <td class="small text-nowrap">{{ e.date|date:"d-m-Y" }}</td>
+        <td class="small">{{ e.client.name|default:"Office / internal" }}{% if e.task %} · {{ e.task.service.name }}{% endif %}{% if e.description %}<div class="text-muted">{{ e.description }}</div>{% endif %}</td>
+        <td class="small">{{ e.get_kind_display }}{% if not e.billable %} · not billable{% endif %}</td>
+        <td class="text-end pe-4 tabular">{{ e.minutes|hm }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</form>
+{% empty %}
+<section class="rs-card"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing to approve</div><div>All time entries are approved.</div></div></section>
+{% endfor %}
+{% if recent %}
+<section class="rs-card overflow-hidden mt-4">
+  <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Recently approved</h2></div>
+  <div class="table-responsive"><table class="table align-middle mb-0"><tbody>
+  {% for e in recent %}
+    <tr><td class="ps-4 small">{{ e.user }}</td><td class="small">{{ e.date|date:"d-m-Y" }} · {{ e.client.name|default:"Office" }}</td><td class="small tabular">{{ e.minutes|hm }}</td>
+      <td class="small text-muted">by {{ e.approved_by }} on {{ e.approved_at|date:"d-m-Y" }}</td>
+      <td class="pe-4 text-end"><form method="post">{% csrf_token %}<button class="btn btn-sm btn-light" name="unlock" value="{{ e.pk }}"><i class="bi bi-unlock me-1"></i>Unlock</button></form></td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

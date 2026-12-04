@@ -1,0 +1,47 @@
+/* Office Automation — small additions on top of theme.css (keep the design system's tokens). */
+.form-control.is-invalid, .form-select.is-invalid { border-color: var(--rs-red); }
+.rs-section-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--rs-muted); margin: 8px 0 12px; }
+.kv { display: grid; grid-template-columns: minmax(130px, 38%) 1fr; gap: 6px 14px; font-size: 14px; }
+.kv dt { color: var(--rs-muted); font-weight: 500; }
+.kv dd { margin: 0; word-break: break-word; }
+.mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+.day-head th { background: var(--rs-surface-2) !important; }
+.nav-tabs .nav-link .rs-chip { margin-left: 6px; }
+.table td .small { line-height: 1.35; }
+
+/* Checkbox lists (skills, document services) */
+.rs-checks > div { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; }
+.rs-checks label { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; }
+.rs-checks input[type=checkbox] { width: 1rem; height: 1rem; }
+
+/* Work board */
+.rs-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 1rem; overflow-x: auto; }
+@media (max-width: 1199px) { .rs-board { grid-template-columns: repeat(2, minmax(220px, 1fr)); } }
+@media (max-width: 575px) { .rs-board { grid-template-columns: 1fr; } }
+.rs-col { background: var(--rs-surface-2); border-radius: 14px; padding: .75rem; display: flex; flex-direction: column; gap: .6rem; min-height: 120px; }
+.rs-col-head { display: flex; align-items: center; gap: .5rem; padding: .1rem .2rem .3rem; }
+.rs-col-head .ic { width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; font-size: .85rem; }
+.rs-task { position: relative; background: var(--rs-surface); border: 1px solid var(--rs-border); border-radius: 12px; padding: .7rem .8rem; }
+.rs-task a.stretched { color: inherit; text-decoration: none; }
+.rs-task a.stretched::after { content: ""; position: absolute; inset: 0; }
+.rs-task form { position: relative; z-index: 1; }
+.rs-task:hover { border-color: var(--rs-blue); }
+
+/* Task progress steps */
+.rs-steps { display: flex; flex-wrap: wrap; gap: .4rem; }
+.rs-steps span { padding: .35rem .75rem; border-radius: 999px; font-size: .8rem; background: var(--rs-surface-2); color: var(--rs-muted, #64748b); }
+.rs-steps span.done { background: var(--rs-green-soft); color: var(--rs-green-dark, #166534); }
+.rs-steps span.now { background: var(--rs-blue); color: #fff; font-weight: 600; }
+
+/* Outbox message body */
+.rs-msg { white-space: pre-wrap; font-family: inherit; font-size: .85rem; background: var(--rs-surface-2); border-radius: 10px; padding: .75rem 1rem; margin: .5rem 0 0; }
+.rs-qr svg { width: 220px; height: 220px; background: #fff; border-radius: 12px; padding: 6px; }
+.rs-stage { display: flex; flex-direction: column; padding: .8rem 1rem; border-radius: 12px; color: var(--rs-ink); height: 100%; }
+.rs-stage:hover { outline: 2px solid var(--rs-border-2); }
+
+/* Printing reports */
+@media print {
+  .rs-sidebar, .rs-topbar, .rs-noprint, .rs-toasts, .rs-help { display: none !important; }
+  .rs-main, .rs-content { margin: 0 !important; padding: 0 !important; }
+  .rs-card { box-shadow: none !important; break-inside: avoid; }
+}

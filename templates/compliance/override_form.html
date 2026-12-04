@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Due date extension{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div><div class="rs-crumbs"><a href="{% url 'compliance:overrides' %}">Due date extensions</a> / {% if object %}Edit{% else %}New{% endif %}</div>
+  <h1>{% if object %}Edit extension{% else %}Record a due date extension{% endif %}</h1>
+  <div class="sub">Period codes: month <span class="mono">2026-04</span> · quarter <span class="mono">2026-Q1</span> (FY 2026-27, Apr–Jun) · half-year <span class="mono">2026-H1</span> · financial year <span class="mono">2025</span> (= FY 2025-26).</div></div></div>
+<form method="post" class="rs-card rs-card-pad" style="max-width: 1000px" novalidate>{% csrf_token %}{% include "includes/_form.html" %}
+  <div class="d-flex gap-2 border-top pt-3 mt-4"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button><a class="btn btn-light" href="{% url 'compliance:overrides' %}">Cancel</a></div></form>
+{% endblock %}

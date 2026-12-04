@@ -1,1 +1,135 @@
-# Office-Automation
+# Office Automation — Niraj Singh & Co., Chartered Accountants
+
+The firm's own web application for running the CA office: clients, compliance due dates, staff, the work itself
+(tasks, In-Out register, allocation, timesheets), and later billing and reports. It replaces MyTask **in phases**.
+
+| Phase | Scope | Status |
+|---|---|---|
+| **1 – Masters** | Client master (GSTINs, contacts, DSCs), staff master with roles, service catalogue with due-date rules, compliance calendar, due-date extensions, Excel import/export, audit trail | Done |
+| 1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | Done |
+| 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
+| **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | **This release** |
+| 3.5 – Later in 3 | Reading client replies from the mailbox (IMAP), WhatsApp Business API, SMS to staff (after DLT) | Next |
+| 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
+| 5 – Integration | MyTask history import, Tally export | |
+
+## Office decisions built in
+
+* **Runs on one office PC as the server**; other PCs and phones on the office network open it in a browser. It can
+  later be moved to a hosted web app (HTTPS required) without changing the program.
+* **Clients get email and WhatsApp only — never SMS** (SMS is too easily spoofed). SMS is reserved for staff updates
+  and stays off until DLT registration (TRAI TCCCPR, 2018) is decided.
+* **Nothing goes to a client automatically until a Partner switches email on** in *Mail settings* — and even then
+  **test mode** (on by default) sends every email to the office test address first. WhatsApp stays
+  **click-to-send**: the Outbox opens the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 3 adds
+
+1. **Email engine** (*Setup → Mail settings*, Partner only). Gmail or Outlook / Microsoft 365. The **password is never
+   stored in the database**: put it in `config.env` as `OFFICE_SMTP_PASSWORD=...` and run `windows\restart.bat`.
+   * Gmail: use a dedicated office ID, turn on 2-Step Verification, create an **App Password** and use that.
+   * Outlook / Microsoft 365: the mailbox needs *Authenticated SMTP* enabled by the admin.
+2. **Safety rules on every send:** test mode (real recipient shown in the subject), sending hours (default 9–19),
+   daily limit (default 300), reminders re-checked just before sending (cancelled if data has arrived or the task
+   moved on), two retries then *Failed* with the error, *Try again* in the Outbox.
+3. **Message templates** (*Office control → Message templates*): office wording for reminders, overdue reminders,
+   acknowledgements and escalations, for email and WhatsApp, with `{client_name}`-style placeholders, a preview and
+   *Reset to standard wording*. Unknown placeholders are refused.
+4. **Send reminder now** on a task waiting for client data.
+5. **Reports** (Partner / Manager): *Daily* — completed, overdue, waiting, time logged, missing timesheets, messages;
+   emailed to the Partners each evening (set hour) once email is on. *Monthly* — by area and by staff, on-time %,
+   time and billable time, open work; download as Excel or print.
+
+## What Phase 2 does
+
+1. **Tasks are created automatically** (every minute, by the automation) for every active client service whose due
+   date falls within the next 45 days — from the *task start date* onwards, so years of old history are not created.
+   Work that needs nothing from the client (e.g. advance tax working) starts at *Data received*.
+2. **In-Out register is the trigger.** Recording "Sales register received from D1 by WhatsApp" moves the waiting
+   task(s) of the services that document is for to *Data received*, stops and cancels the reminders, queues an
+   acknowledgement to the client, and allocates the work. *Document types* decide which document moves which work.
+3. **Smart allocation, explained.** Each eligible staff member is scored on skill, availability (open work vs.
+   capacity over 14 days, less leave), "knows the client" and cost; the weights are in *Automation settings*. The
+   score and reason are shown on the task. A Partner / Manager can override with a reason — the task is then locked.
+   Recording **leave** moves the person's open, unlocked work to the next best person.
+4. **Stages:** Waiting for client data → Data received → In progress → Review → Completed (or Not required).
+   A task with a reviewer is completed by the reviewer; statutory returns need the **ARN / acknowledgement no.**
+5. **Time:** the service's standard minutes are logged automatically on completion; extra time by one tap
+   (15 / 30 / 45 / 60 / 90 min); other work on the timesheet. The **Partner approves and locks** time entries.
+6. **Reminders** on each service's reminder days (e.g. 7, 3, 1, 0 days before due), overdue reminders, and an
+   escalation to the Partner in charge after 3 days overdue. Per-client switch to stop reminders. No duplicates.
+7. **Due dates stay current:** an extension recorded later updates the open tasks.
+8. **Daily backup** of the database to `backups/` (last 30 kept).
+9. **Audit trail is tamper-evident:** each entry carries a SHA-256 hash of itself and the entry before it;
+   *Audit trail → Verify* proves nothing was edited or deleted behind the app.
+
+> **Due dates are defaults.** Verify the catalogue against the latest notifications — particularly income-tax items,
+> as the Income-tax Act, 2025 applies from 1 April 2026 — and record every extension on *Due date extensions*.
+> **Professional tax** is installed switched off: set the rule for your state first.
+
+## Installing on the office server PC (Windows)
+
+Needs Python 3.12+ from python.org (tick **"Add python.exe to PATH"**) and internet once for installation.
+
+1. Copy the program folder to the PC, e.g. `D:\OfficeAutomation` (not inside OneDrive / Google Drive sync).
+2. Double-click `windows\install.bat` — creates `.venv`, installs packages, creates `config.env` (secret key) and the
+   database, and offers to create the Partner login.
+3. Double-click `windows\enable_lan_access.bat` once (asks for administrator permission; opens the port on
+   *private* networks only). Set the office network as **Private** in Windows settings.
+4. `windows\start.bat` starts the app and opens it. `windows\autostart_on.bat` starts it at sign-in.
+5. On any other PC / phone on the office Wi-Fi: open the address shown on **Connect devices** (QR code provided).
+
+Other scripts: `stop.bat`, `restart.bat` (after an update), `status.bat`, `backup_now.bat`, `autostart_off.bat`.
+Logs: `logs\server.log`.
+
+**Good practice for the server PC:** fixed IP address for it in the router; power plan "never sleep" in office hours;
+BitLocker on the drive (client data, CA Act confidentiality and DPDP Act, 2023); copy `backups\` to a pen drive or
+cloud folder weekly; keep `config.env` private.
+
+## Development
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export DJANGO_DEBUG=1
+python manage.py migrate                              # also loads services, skills, document types
+python manage.py create_partner niraj --first-name Niraj --last-name Singh
+python manage.py runserver                            # http://127.0.0.1:8000
+python manage.py run_automation                       # one automation run (serve.py runs it every minute)
+```
+
+On a **trial** database only: `python manage.py load_demo_data` adds 8 fictitious clients and 5 demo staff with
+skills (prints their password; refuses to run if clients exist).
+
+### Hosted web app (later)
+
+Set `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, and the `DB_*` variables for
+PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve over **HTTPS** only; run
+`python manage.py run_automation --loop` as one background process (only one). All fonts and icons are bundled.
+
+## Tests
+
+```bash
+DJANGO_TESTING=1 python manage.py test tests
+```
+
+69 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
+review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
+stale reminders), templates, reports, and that every page opens for the right roles.
+
+## Layout
+
+```
+config/            settings (reads config.env on the office PC), URLs
+apps/core/         Indian identifiers (india.py), dashboard, search, audit trail, settings, connect-devices page
+apps/accounts/     staff (roles, skills, level, leave, lock-out)
+apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Excel/CSV import
+apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
+apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
+apps/comms/        mail settings, message templates (render.py), email engine (sender.py)
+apps/reports/      daily and monthly office reports (daily.py)
+serve.py           office-PC server (waitress + automation thread)
+windows/           install / start / stop / autostart / firewall scripts
+tests/             automated tests
+```

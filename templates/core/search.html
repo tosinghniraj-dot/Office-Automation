@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div><h1>Search{% if q %}: “{{ q }}”{% endif %}</h1><div class="sub">Searches client names, file numbers, PAN, TAN, CIN, LLPIN, GSTIN, contact persons and staff.</div></div></div>
+{% if q|length < 2 %}
+<div class="rs-card rs-empty">{% include "includes/_empty.html" %}<div class="t">Type at least two characters</div><div>Press Ctrl K anywhere to search.</div></div>
+{% elif not clients and not regs and not staff %}
+<div class="rs-card rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing found for “{{ q }}”</div><div>Check the spelling, or search by file number or PAN.</div></div>
+{% else %}
+<div class="row g-3">
+  {% if clients %}<div class="col-lg-6"><section class="rs-card overflow-hidden"><div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Clients</h2></div>
+    <div class="rs-queue px-3 pb-3">{% for c in clients %}<a href="{{ c.get_absolute_url }}"><span class="ic ic-blue"><i class="bi bi-building"></i></span><span class="flex-grow-1"><span class="t">{{ c.name }}</span><span class="d">{{ c.file_no }} · {{ c.get_constitution_display }}{% if c.pan %} · {{ c.pan }}{% endif %}</span></span></a>{% endfor %}</div></section></div>{% endif %}
+  {% if regs %}<div class="col-lg-6"><section class="rs-card overflow-hidden"><div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">GSTINs</h2></div>
+    <div class="rs-queue px-3 pb-3">{% for r in regs %}<a href="{{ r.client.get_absolute_url }}?tab=gst"><span class="ic ic-teal"><i class="bi bi-receipt"></i></span><span class="flex-grow-1"><span class="t mono">{{ r.gstin }}</span><span class="d">{{ r.client.name }} · {{ r.state_name }}</span></span></a>{% endfor %}</div></section></div>{% endif %}
+  {% if staff %}<div class="col-lg-6"><section class="rs-card overflow-hidden"><div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Staff</h2></div>
+    <div class="rs-queue px-3 pb-3">{% for s in staff %}<a href="{% url 'accounts:detail' s.pk %}"><span class="ic ic-purple"><i class="bi bi-person"></i></span><span class="flex-grow-1"><span class="t">{{ s.full_name }}</span><span class="d">{{ s.get_role_display }}</span></span></a>{% endfor %}</div></section></div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

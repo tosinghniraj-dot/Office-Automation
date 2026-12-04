@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Document types{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Document types</div>
+    <h1>Document types</h1>
+    <div class="sub">What clients send, and which work each document moves forward when it is recorded in the In-Out register.</div>
+  </div>
+  {% if user.can_edit_masters %}<div class="ms-auto"><a class="btn btn-primary" href="{% url 'work:doctype_create' %}"><i class="bi bi-plus-lg me-1"></i>New document type</a></div>{% endif %}
+</div>
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Document</th><th>Moves forward</th><th>Entries</th><th class="pe-4"></th></tr></thead>
+    <tbody>
+    {% for d in doctypes %}
+      <tr class="{% if not d.is_active %}text-muted{% endif %}">
+        <td class="ps-4 fw-semibold">{{ d.name }}{% if not d.is_active %} <span class="rs-chip chip-grey">Not in use</span>{% endif %}</td>
+        <td class="small">{% for s in d.services.all %}<span class="rs-chip chip-grey me-1 mb-1">{{ s.name }}</span>{% empty %}<span class="text-muted">Record only</span>{% endfor %}</td>
+        <td class="small tabular">{{ d.n }}</td>
+        <td class="pe-4 text-end text-nowrap">{% if user.can_edit_masters %}<a class="btn btn-sm btn-light" href="{% url 'work:doctype_update' d.pk %}" aria-label="Edit {{ d.name }}"><i class="bi bi-pencil"></i></a>
+          {% if not d.n %}<a class="btn btn-sm btn-light" href="{% url 'work:doctype_delete' d.pk %}" aria-label="Delete {{ d.name }}"><i class="bi bi-trash text-danger"></i></a>{% endif %}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

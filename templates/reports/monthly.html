@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Monthly report{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Monthly report</div>
+    <h1>Monthly report — {{ f.start|date:"F Y" }}</h1>
+    <div class="sub">Work completed in the month, on time or late, by area and by staff; hours logged; what fell due and is still open.</div>
+  </div>
+  <div class="ms-auto d-flex gap-2 rs-noprint">
+    <a class="btn btn-light" href="?month={{ prev }}" aria-label="Previous month"><i class="bi bi-chevron-left"></i></a>
+    <a class="btn btn-light" href="?month={{ next }}" aria-label="Next month"><i class="bi bi-chevron-right"></i></a>
+    <a class="btn btn-light" href="?month={{ f.start|date:'Y-m' }}&format=xlsx"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+    <button class="btn btn-primary" data-print><i class="bi bi-printer me-1"></i>Print</button>
+  </div>
+</div>
+<section class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-green"><i class="bi bi-check2-all"></i></span></div><div><div class="v tabular">{{ f.completed }}</div><div class="l">Completed</div></div><div class="f">{% if f.on_time_pct is not None %}{{ f.on_time_pct }}% on time{% else %}—{% endif %}</div></div></div>
+  <div class="col-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-{% if f.still_open %}red{% else %}green{% endif %}"><i class="bi bi-hourglass-split"></i></span></div><div><div class="v tabular">{{ f.still_open }}</div><div class="l">Due this month, still open</div></div><div class="f">of {{ f.due_in_month }} due</div></div></div>
+  <div class="col-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-blue"><i class="bi bi-stopwatch"></i></span></div><div><div class="v tabular">{{ f.minutes|hm }}</div><div class="l">Time logged</div></div><div class="f">{{ f.billable_minutes|hm }} billable</div></div></div>
+  <div class="col-6 col-xl-3"><div class="rs-card rs-kpi"><div><span class="ic ic-amber"><i class="bi bi-check2-square"></i></span></div><div><div class="v tabular">{{ f.unapproved }}</div><div class="l">Time entries not approved</div></div><div class="f"><a href="{% url 'work:approvals' %}">Approve</a></div></div></div>
+</section>
+<div class="row g-3">
+  <div class="col-xl-6"><section class="rs-card overflow-hidden h-100">
+    <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">By area</h2></div>
+    <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th class="ps-4">Area</th><th class="text-end">Completed</th><th class="text-end pe-4">On time</th></tr></thead><tbody>
+    {% for area, r in f.by_area %}<tr><td class="ps-4">{{ area }}</td><td class="text-end tabular">{{ r.done }}</td><td class="text-end pe-4 tabular">{{ r.on_time }} ({{ r.pct }}%)</td></tr>
+    {% empty %}<tr><td class="ps-4 text-muted small" colspan="3">Nothing completed.</td></tr>{% endfor %}</tbody></table></div></section></div>
+  <div class="col-xl-6"><section class="rs-card overflow-hidden h-100">
+    <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">By staff</h2></div>
+    <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th class="ps-4">Staff</th><th class="text-end">Completed</th><th class="text-end">On time</th><th class="text-end pe-4">Time (billable)</th></tr></thead><tbody>
+    {% for u, r in f.by_staff %}<tr><td class="ps-4">{{ u|default:"Not allocated" }}</td><td class="text-end tabular">{{ r.done }}</td><td class="text-end tabular">{% if r.pct is not None %}{{ r.pct }}%{% else %}—{% endif %}</td><td class="text-end pe-4 tabular small">{{ r.minutes|hm }} ({{ r.billable|hm }})</td></tr>
+    {% empty %}<tr><td class="ps-4 text-muted small" colspan="4">No work recorded.</td></tr>{% endfor %}</tbody></table></div></section></div>
+  <div class="col-12"><section class="rs-card overflow-hidden">
+    <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Fell due this month and still open</h2></div>
+    {% if f.open_list %}<div class="table-responsive"><table class="table align-middle mb-0"><tbody>
+    {% for t in f.open_list %}<tr><td class="ps-4 small">{{ t.due_date|date:"d-m-Y" }}</td><td><a class="text-decoration-none" href="{{ t.get_absolute_url }}">{{ t.client.name }}</a></td><td class="small">{{ t.service.name }} · {{ t.period_label }}</td><td><span class="rs-chip chip-{{ t.tone }}">{{ t.get_stage_display }}</span></td><td class="pe-4 small">{{ t.assigned_to|default:"—" }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="px-4 pb-3 small text-muted mb-0">Everything due this month is closed.</p>{% endif %}
+  </section></div>
+</div>
+{% endblock %}

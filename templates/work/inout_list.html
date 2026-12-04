@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}In-Out register{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / In-Out register</div>
+    <h1>In-Out register</h1>
+    <div class="sub">Every document received from or sent to a client. Recording data received is what moves waiting work forward: it stops the reminders, acknowledges the client and allocates the work.</div>
+  </div>
+  <div class="ms-auto"><a class="btn btn-primary" href="{% url 'work:inout_create' %}"><i class="bi bi-plus-lg me-1"></i>Record entry</a></div>
+</div>
+<form method="get" class="rs-card rs-card-pad mb-3"><div class="row g-2 align-items-end">
+  <div class="col-md-6"><label class="form-label small" for="q">Client, document or description</label><input id="q" class="form-control" name="q" value="{{ q }}"></div>
+  <div class="col-md-3"><label class="form-label small" for="d">Direction</label><select id="d" class="form-select" name="direction"><option value="">In and out</option>
+    <option value="IN" {% if request.GET.direction == 'IN' %}selected{% endif %}>Received (In)</option><option value="OUT" {% if request.GET.direction == 'OUT' %}selected{% endif %}>Sent (Out)</option></select></div>
+  <div class="col-md-3 d-grid"><button class="btn btn-primary">Filter</button></div></div></form>
+<section class="rs-card overflow-hidden">
+  {% if page.object_list %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">When</th><th>Client</th><th>Document</th><th>Result</th><th class="pe-4">Recorded by</th></tr></thead>
+    <tbody>
+    {% for e in page %}
+      <tr>
+        <td class="ps-4 small text-nowrap">{{ e.at|date:"d-m-Y H:i" }}<br><span class="rs-chip {% if e.direction == 'IN' %}chip-green{% else %}chip-blue{% endif %}">{{ e.direction }}</span> <span class="text-muted">{{ e.get_mode_display }}</span></td>
+        <td><a class="fw-semibold text-decoration-none" href="{{ e.client.get_absolute_url }}?tab=work">{{ e.client.name }}</a><div class="small text-muted">{{ e.client.file_no }}</div></td>
+        <td>{{ e.document_type }}{% if e.period_key %} <span class="mono small">{{ e.period_key }}</span>{% endif %}{% if e.description %}<div class="small text-muted">{{ e.description }}</div>{% endif %}</td>
+        <td class="small">{% for t in e.tasks.all %}<a class="d-block" href="{{ t.get_absolute_url }}">{{ t.service.name }} – {{ t.period_label }}</a>{% empty %}<span class="text-muted">{{ e.result|truncatechars:90 }}</span>{% endfor %}</td>
+        <td class="pe-4 small">{{ e.recorded_by|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "includes/_pagination.html" %}
+  {% else %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing recorded yet</div><div>When a client sends data — by email, WhatsApp, by hand — record it here.</div></div>
+  {% endif %}
+</section>
+{% endblock %}

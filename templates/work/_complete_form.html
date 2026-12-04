@@ -1,0 +1,6 @@
+<form method="post" action="{% url 'work:task_action' task.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+  <div class="col-md-5"><label class="form-label small" for="arn">ARN / acknowledgement no.{% if task.service.is_statutory and task.service.frequency != 'EVENT' %} <span class="text-danger">*</span>{% endif %}</label>
+    <input id="arn" class="form-control mono" name="filing_reference" maxlength="60" autocomplete="off" value="{{ task.filing_reference }}"></div>
+  <div class="col-md-4"><label class="form-label small" for="fon">Filed on</label><input id="fon" type="date" class="form-control" name="filed_on" value="{{ today|date:'Y-m-d' }}"></div>
+  <div class="col-md-3 d-grid"><button class="btn btn-success" name="action" value="complete"><i class="bi bi-check2-circle me-1"></i>Complete</button></div>
+</form>

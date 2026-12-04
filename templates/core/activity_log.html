@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Audit trail{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div><div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Audit trail</div>
+  <h1>Audit trail</h1><div class="sub">Every addition, change, deletion, import and sign-in, with the person and time. Entries cannot be edited or deleted, and each entry is sealed with a hash of the one before it — "Verify" proves nothing was altered behind the app.</div></div>
+  <form class="ms-auto" method="get" action="{% url 'verify_chain' %}"><button class="btn btn-light"><i class="bi bi-shield-check me-1"></i>Verify audit trail</button></form></div>
+<form class="rs-card rs-card-pad mb-3" method="get"><div class="row g-2 align-items-end">
+  <div class="col-md-3"><label class="form-label small" for="fu">Person</label><select id="fu" name="user" class="form-select"><option value="">Everyone</option>{% for u in users %}<option value="{{ u.pk }}" {% if f.user == u.pk|stringformat:"s" %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small" for="fa">Action</label><select id="fa" name="action" class="form-select"><option value="">All</option>{% for v, l in actions %}<option value="{{ v }}" {% if f.action == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small" for="fm">Record type</label><select id="fm" name="model" class="form-select"><option value="">All</option>{% for m in models %}<option value="{{ m }}" {% if f.model == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><button class="btn btn-primary w-100">Filter</button></div></div></form>
+<section class="rs-card overflow-hidden">
+  {% if page.object_list %}
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">When</th><th>Who</th><th>Action</th><th>Record</th><th class="pe-4">What changed</th></tr></thead>
+    <tbody>
+    {% for a in page.object_list %}
+      <tr>
+        <td class="ps-4 small text-nowrap">{{ a.at|date:"d-m-Y H:i" }}</td>
+        <td class="small">{{ a.user|default:"—" }}</td>
+        <td><span class="rs-chip {% if a.action == 'DELETE' %}chip-red{% elif a.action == 'CREATE' or a.action == 'IMPORT' %}chip-green{% elif a.action == 'UPDATE' %}chip-blue{% else %}chip-grey{% endif %}">{{ a.get_action_display }}</span></td>
+        <td class="small"><span class="text-muted">{{ a.model }}</span><div>{{ a.object_repr }}</div></td>
+        <td class="pe-4 small">{% if a.note %}<div>{{ a.note }}</div>{% endif %}
+          {% if a.action == 'UPDATE' %}{% for k, v in a.changes.items %}<div><b>{{ k }}</b>: <span class="text-muted">{{ v.0|default:"(blank)" }}</span> → {{ v.1|default:"(blank)" }}</div>{% endfor %}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "includes/_pagination.html" %}
+  {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No entries</div></div>{% endif %}
+</section>
+{% endblock %}

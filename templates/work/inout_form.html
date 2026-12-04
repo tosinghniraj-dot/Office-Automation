@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Record In-Out entry{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'work:inout' %}">In-Out register</a> / New</div>
+    <h1>Record data received or sent</h1>
+    <div class="sub">For "Received", the waiting task of each service this document is for moves to <b>Data received</b>. Give the period (e.g. 2026-11) when the client sends an older month; leave it blank for the oldest waiting period.</div>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="post" class="rs-card rs-card-pad" novalidate>
+      {% csrf_token %}
+      {% include "includes/_form.html" %}
+      <div class="d-flex flex-wrap gap-2 border-top pt-3 mt-4">
+        <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+        <button class="btn btn-light" name="another" value="1"><i class="bi bi-plus-lg me-1"></i>Save and add another for this client</button>
+        <a class="btn btn-light" href="{% url 'work:inout' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-4">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Waiting for this client</h2>
+      {% if waiting %}
+        {% for t in waiting %}<div class="small py-1 border-bottom"><b>{{ t.service.name }}</b> · {{ t.period_label }} <span class="mono text-muted">{{ t.period_key }}</span><div class="text-muted">due {{ t.due_date|date:"d-m-Y" }}</div></div>{% endfor %}
+      {% elif waiting is not None %}<p class="small text-muted mb-0">Nothing is waiting for this client.</p>
+      {% else %}<p class="small text-muted mb-0">Choose a client to see what is waiting.</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
