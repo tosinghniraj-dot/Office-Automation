@@ -26,7 +26,7 @@
   </div>
   <div class="rs-section-title">Office</div>
   <div class="row g-3 mb-4">
-    {% for name in "partner_in_charge manager primary_staff onboarded_on tax_audit_applicable statutory_audit_applicable reminders_enabled notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
+    {% for name in "partner_in_charge manager primary_staff onboarded_on tax_audit_applicable statutory_audit_applicable reminders_enabled whatsapp_opt_in whatsapp_opt_in_source notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}
   </div>
   <div class="rs-section-title">Billing <span class="text-muted fw-normal">(used for invoices in Phase 4)</span></div>
   <div class="row g-3 mb-4">

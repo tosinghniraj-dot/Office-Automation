@@ -9,4 +9,10 @@ urlpatterns = [
     path("settings/release/", views.release_held, name="release_held"),
     path("templates/", views.template_list, name="templates"),
     path("templates/<str:kind>/<str:channel>/", views.template_edit, name="template_edit"),
+    path("whatsapp/", views.whatsapp_settings, name="whatsapp"),
+    path("whatsapp/test/", views.whatsapp_test, name="whatsapp_test"),
+    path("whatsapp/release/", views.whatsapp_release, name="whatsapp_release"),
+    path("whatsapp/replies/", views.whatsapp_replies, name="whatsapp_replies"),
+    path("whatsapp/replies/<int:pk>/handled/", views.whatsapp_reply_handled, name="whatsapp_reply_handled"),
+    path("whatsapp/webhook/", views.whatsapp_webhook, name="whatsapp_webhook"),
 ]

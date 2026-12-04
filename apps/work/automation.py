@@ -193,6 +193,13 @@ def run(today=None, force=False, backup=True, now=None):
         except Exception as exc:  # sending must never stop the rest of the automation
             logger.exception("Email sending failed")
             summary["email"] = {"error": str(exc)}
+        try:
+            from apps.comms import whatsapp
+
+            summary["whatsapp"] = whatsapp.send_queued(now)
+        except Exception as exc:
+            logger.exception("WhatsApp sending failed")
+            summary["whatsapp"] = {"error": str(exc)}
         if backup:
             try:
                 summary["backup"] = str(backup_database(today, cfg) or "")

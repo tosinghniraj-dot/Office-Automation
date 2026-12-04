@@ -195,6 +195,16 @@ class Client(models.Model):
         "Send reminders to this client", default=True,
         help_text="Untick to stop all automatic reminders to this client (work is still tracked).",
     )
+    whatsapp_opt_in = models.BooleanField(
+        "Agreed to WhatsApp messages", default=False,
+        help_text="Tick only when the client has agreed (engagement letter, form, email or a WhatsApp reply) to "
+                  "receive reminders from the firm on WhatsApp. Needed before WhatsApp goes out automatically.",
+    )
+    whatsapp_opt_in_source = models.CharField(
+        "How the client agreed", max_length=120, blank=True,
+        help_text="e.g. 'Engagement letter 01-04-2026' or 'Email dated 05-12-2026'. Keep the proof on file.",
+    )
+    whatsapp_opt_in_at = models.DateTimeField(null=True, blank=True, editable=False)
     custom_data = models.JSONField(default=dict, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -240,8 +250,22 @@ class Client(models.Model):
             # A proprietor may legitimately have more than one file (e.g. personal ITR + business).
             if dup.exists() and self.constitution not in (Constitution.PROPRIETORSHIP, Constitution.INDIVIDUAL):
                 errors["pan"] = f"This PAN is already used for {dup.first()}."
+        if self.whatsapp_opt_in and not self.mobile:
+            errors["whatsapp_opt_in"] = "Enter the client's mobile number first."
+        if self.whatsapp_opt_in and not self.whatsapp_opt_in_source.strip() and not self.whatsapp_opt_in_at:
+            errors["whatsapp_opt_in_source"] = "Record how the client agreed (keep the proof on file)."
         if errors:
             raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        # when the client agreed to WhatsApp is part of the consent record
+        if self.whatsapp_opt_in and not self.whatsapp_opt_in_at:
+            from django.utils import timezone
+
+            self.whatsapp_opt_in_at = timezone.now()
+        elif not self.whatsapp_opt_in:
+            self.whatsapp_opt_in_at = None
+        super().save(*args, **kwargs)
 
 
 class GSTRegistration(models.Model):

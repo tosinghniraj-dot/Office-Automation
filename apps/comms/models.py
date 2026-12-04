@@ -4,9 +4,14 @@ Phase 3 — messages to clients and staff.
 MailSettings     how the office mailbox sends (Gmail first; Outlook / any SMTP possible). The PASSWORD IS NOT
                  STORED HERE: it is read from OFFICE_SMTP_PASSWORD in config.env (or the server's environment),
                  so it never sits in the database or in its backups.
-MessageTemplate  the wording of every automatic message, per channel, editable by the office.
+MessageTemplate  the wording of every automatic message, per channel, editable by the office. A WhatsApp template
+                 can be linked to the template Meta approved, so it can go out automatically (Phase 3.5).
+WhatsAppSettings how the WhatsApp Business Platform (Cloud API) sends. The ACCESS TOKEN IS NOT STORED HERE: it is
+                 read from OFFICE_WHATSAPP_TOKEN in config.env, like the email password.
+WhatsAppInbound  replies and status words received from clients (needs the webhook, i.e. a hosted address).
 """
 import os
+import re
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -109,6 +114,13 @@ class MessageTemplate(models.Model):
     channel = models.CharField(max_length=8, choices=Channel.choices)
     subject = models.CharField(max_length=200, blank=True, help_text="Email only")
     body = models.TextField()
+    wa_template_name = models.CharField(
+        "Approved Meta template name", max_length=512, blank=True,
+        help_text="WhatsApp only: the name under which Meta approved exactly the text shown on this page, "
+                  "e.g. data_reminder. Blank = this message stays click-to-send.")
+    wa_language = models.CharField(
+        "Template language code", max_length=10, default="en",
+        help_text="As chosen in Meta when the template was created, e.g. en, en_US, hi.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -125,3 +137,112 @@ class MessageTemplate(models.Model):
         if bad:
             raise ValidationError(f"Unknown placeholder(s): {', '.join('{' + b + '}' for b in bad)}. "
                                   f"Use only those listed on the page.")
+        if self.wa_template_name:
+            from apps.comms.whatsapp import TEMPLATE_NAME_RE, meta_problems
+
+            if not TEMPLATE_NAME_RE.match(self.wa_template_name):
+                raise ValidationError({"wa_template_name": "Meta template names use only small letters, digits "
+                                                           "and underscores, e.g. data_reminder."})
+            problems = meta_problems(self.body)
+            if problems:
+                raise ValidationError({"body": problems})
+
+
+class WhatsAppSettings(models.Model):
+    """One row. WhatsApp Business Platform (Cloud API, by Meta) — no middleman provider."""
+
+    enabled = models.BooleanField(
+        "Send WhatsApp automatically", default=False,
+        help_text="Off: every WhatsApp message stays click-to-send in the Outbox. On: messages to clients who have "
+                  "agreed to WhatsApp, whose template is approved by Meta, go out automatically.")
+    test_mode = models.BooleanField(
+        default=True, help_text="Every WhatsApp message goes to the test number below instead of the client.")
+    test_number = models.CharField(
+        max_length=15, blank=True, help_text="10-digit office mobile that receives all messages in test mode. It "
+                                             "must be added as a recipient in Meta while the app is in development.")
+    phone_number_id = models.CharField(
+        "Phone number ID", max_length=30, blank=True,
+        help_text="From Meta → WhatsApp → API setup (a long number; not the mobile number itself).")
+    business_account_id = models.CharField("WhatsApp Business Account ID", max_length=30, blank=True,
+                                           help_text="For reference only.")
+    api_version = models.CharField("Graph API version", max_length=8, default="v23.0",
+                                   help_text="As shown on Meta's API setup page, e.g. v23.0.")
+    send_from_hour = models.PositiveSmallIntegerField(default=9, help_text="Messages go out only between these hours")
+    send_until_hour = models.PositiveSmallIntegerField(default=19)
+    daily_limit = models.PositiveIntegerField(
+        default=200, help_text="Most messages per day. A new WhatsApp number may start clients' conversations with "
+                               "about 250 people a day; Meta raises this as quality stays good.")
+    last_test = models.CharField(max_length=255, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "WhatsApp settings"
+        verbose_name_plural = "WhatsApp settings"
+
+    def __str__(self):
+        return "WhatsApp settings"
+
+    @classmethod
+    def get(cls):
+        obj = cls.objects.order_by("pk").first()
+        return obj or cls.objects.create()
+
+    @staticmethod
+    def token():
+        return os.environ.get("OFFICE_WHATSAPP_TOKEN", "")
+
+    @property
+    def ready(self):
+        """(ok, reason) — can WhatsApp messages be sent automatically at all?"""
+        if not self.enabled:
+            return False, "Automatic WhatsApp is switched off"
+        if not self.phone_number_id:
+            return False, "The Phone number ID is not filled in"
+        if not self.token():
+            return False, "OFFICE_WHATSAPP_TOKEN is not set in config.env"
+        if self.test_mode and not self.test_number:
+            return False, "Test mode is on but there is no test number"
+        return True, ""
+
+    def clean(self):
+        from apps.core.india import MOBILE_RE
+
+        errors = {}
+        for f in ("send_from_hour", "send_until_hour"):
+            if getattr(self, f) > 23:
+                errors[f] = "0 to 23."
+        if self.send_until_hour <= self.send_from_hour:
+            errors["send_until_hour"] = "Must be later than the start hour."
+        self.test_number = "".join(ch for ch in self.test_number if ch.isdigit())[-10:]
+        if self.test_number and not MOBILE_RE.match(self.test_number):
+            errors["test_number"] = "Enter a 10-digit Indian mobile number."
+        if self.phone_number_id and not self.phone_number_id.isdigit():
+            errors["phone_number_id"] = "Digits only."
+        if not re.match(r"^v\d{1,2}\.\d$", self.api_version or ""):
+            errors["api_version"] = "Like v23.0."
+        if self.enabled and self.test_mode and not self.test_number:
+            errors["test_number"] = "Needed while test mode is on."
+        if self.enabled and not self.phone_number_id:
+            errors["phone_number_id"] = "Needed to send."
+        if errors:
+            raise ValidationError(errors)
+
+
+class WhatsAppInbound(models.Model):
+    """A message a client sent to the office WhatsApp number (received through the webhook)."""
+
+    wa_message_id = models.CharField(max_length=128, unique=True)
+    from_number = models.CharField(max_length=20)
+    client = models.ForeignKey("clients.Client", null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="whatsapp_replies")
+    received_at = models.DateTimeField()
+    kind = models.CharField(max_length=20, help_text="text, button, image, document …")
+    text = models.TextField(blank=True)
+    handled = models.BooleanField(default=False)
+    handled_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-received_at", "-pk"]
+        verbose_name = "WhatsApp reply"
+
+    def __str__(self):
+        return f"{self.from_number}: {self.text[:40]}"

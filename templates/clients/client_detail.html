@@ -70,6 +70,7 @@
             <dt>Manager</dt><dd>{{ client.manager|default:"—" }}</dd>
             <dt>Usually handled by</dt><dd>{{ client.primary_staff|default:"—" }}</dd>
             <dt>Reminders</dt><dd>{% if client.reminders_enabled %}Sent automatically{% else %}<span class="rs-chip chip-amber">Switched off</span>{% endif %}</dd>
+            <dt>WhatsApp</dt><dd>{% if client.whatsapp_opt_in %}<span class="rs-chip chip-green">Agreed</span> <span class="small text-muted">{{ client.whatsapp_opt_in_source }}{% if client.whatsapp_opt_in_at %} · recorded {{ client.whatsapp_opt_in_at|date:"d-m-Y" }}{% endif %}</span>{% else %}<span class="rs-chip chip-grey">Not agreed</span>{% if client.whatsapp_opt_in_source %} <span class="small text-muted">{{ client.whatsapp_opt_in_source }}</span>{% endif %} <span class="small text-muted">— WhatsApp is click-to-send only</span>{% endif %}</dd>
             <dt>Billing</dt><dd>{{ client.get_billing_basis_display }}{% if client.monthly_fee %} · ₹ {{ client.monthly_fee|inr }} / month{% endif %}{% if client.hourly_rate %} · ₹ {{ client.hourly_rate|inr }} / hour{% endif %}</dd>
             {% for label, value in custom_values %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
             <dt>Tax audit</dt><dd>{% if client.tax_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
