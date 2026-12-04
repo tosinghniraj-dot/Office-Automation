@@ -213,7 +213,7 @@ class OutgoingMessage(models.Model):
 
     class Status(models.TextChoices):
         HELD = "HELD", "To send by hand"
-        QUEUED = "QUEUED", "Queued for automatic email"
+        QUEUED = "QUEUED", "Queued for automatic sending"
         SENT = "SENT", "Sent"
         CANCELLED = "CANCELLED", "Cancelled"
         FAILED = "FAILED", "Failed"
@@ -235,6 +235,12 @@ class OutgoingMessage(models.Model):
     sent_to = models.CharField(max_length=255, blank=True, help_text="Address actually used (test mode: the test address)")
     attempts = models.PositiveSmallIntegerField(default=0)
     last_error = models.CharField(max_length=255, blank=True)
+    params = models.JSONField(default=dict, blank=True,
+                              help_text="WhatsApp: the values filled into the approved Meta template")
+    provider_message_id = models.CharField(max_length=128, blank=True, db_index=True,
+                                           help_text="WhatsApp message id given by Meta")
+    delivery_status = models.CharField(max_length=10, blank=True, help_text="WhatsApp: sent / delivered / read / failed")
+    delivery_updated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

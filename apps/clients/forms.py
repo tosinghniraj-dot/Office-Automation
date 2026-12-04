@@ -26,7 +26,8 @@ class ClientForm(StyledFormMixin, forms.ModelForm):
             "address", "city", "state", "pincode", "email", "mobile",
             "tax_audit_applicable", "statutory_audit_applicable",
             "partner_in_charge", "manager", "primary_staff", "onboarded_on",
-            "billing_basis", "monthly_fee", "hourly_rate", "reminders_enabled", "notes",
+            "billing_basis", "monthly_fee", "hourly_rate", "reminders_enabled",
+            "whatsapp_opt_in", "whatsapp_opt_in_source", "notes",
         ]
 
     def __init__(self, *args, **kwargs):

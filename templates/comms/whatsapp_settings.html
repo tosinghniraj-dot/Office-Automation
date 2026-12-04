@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp settings{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / WhatsApp settings</div>
+    <h1>WhatsApp settings</h1>
+    <div class="sub">Automatic WhatsApp to clients through the WhatsApp Business Platform (Meta). Only to clients who have agreed, only with templates Meta has approved — everything else stays click-to-send from the Outbox.</div>
+  </div>
+</div>
+
+<div class="rs-card rs-verdict mb-3">
+  <span class="ic ic-{% if ready %}{% if cfg.test_mode %}amber{% else %}green{% endif %}{% else %}grey{% endif %}"><i class="bi bi-whatsapp"></i></span>
+  <div>
+    {% if ready and cfg.test_mode %}<div class="eyebrow" style="color: var(--rs-amber-dark)">Sending — TEST MODE</div><div class="small">Every WhatsApp goes to <b>{{ cfg.test_number }}</b>, not to clients. Switch test mode off when the test messages look right.</div>
+    {% elif ready %}<div class="eyebrow" style="color: var(--rs-green-dark)">Sending to clients who agreed</div><div class="small">Between {{ cfg.send_from_hour }}:00 and {{ cfg.send_until_hour }}:00, at most {{ cfg.daily_limit }} a day.</div>
+    {% else %}<div class="eyebrow">Not sending automatically</div><div class="small">{{ why }}. WhatsApp messages are click-to-send in the Outbox.</div>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8 d-flex flex-column gap-3">
+    <form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="rs-section-title">Sending</div>
+      <div class="row g-3 mb-4">{% for name in "enabled test_mode test_number"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="rs-section-title">WhatsApp Business account (from Meta)</div>
+      <div class="row g-3 mb-2">{% for name in "phone_number_id business_account_id api_version"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <p class="small mb-4">Access token: {% if has_token %}<span class="rs-chip chip-green">set in config.env</span>{% else %}<span class="rs-chip chip-amber">not set</span>{% endif %} — never stored in the database.</p>
+      <div class="rs-section-title">Limits</div>
+      <div class="row g-3 mb-2">{% for name in "send_from_hour send_until_hour daily_limit"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="border-top pt-3 mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save WhatsApp settings</button></div>
+    </form>
+
+    <section class="rs-card overflow-hidden">
+      <div class="rs-card-pad pb-2"><h2 class="rs-card-title mb-0">What can go automatically</h2></div>
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th class="ps-4">Message</th><th>Approved Meta template</th><th class="pe-4"></th></tr></thead>
+        <tbody>{% for k in kinds %}
+          <tr><td class="ps-4">{{ k.label }}</td>
+            <td>{% if k.name %}<span class="rs-chip chip-green mono">{{ k.name }} · {{ k.language }}</span>{% else %}<span class="rs-chip chip-grey">Not linked — click-to-send</span>{% endif %}</td>
+            <td class="pe-4 text-end"><a class="btn btn-sm btn-light" href="{% url 'comms:template_edit' k.kind 'WHATSAPP' %}">Wording &amp; Meta text</a></td></tr>
+        {% endfor %}
+          <tr><td class="ps-4">Clients who agreed to WhatsApp</td><td colspan="2"><b>{{ opted_in }}</b> of {{ with_mobile }} active clients with a mobile number <span class="text-muted small">— tick "Agreed to WhatsApp messages" on each client, with how they agreed</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Test</h2>
+      <form method="post" action="{% url 'comms:whatsapp_test' %}">{% csrf_token %}
+        {% for field in test_form %}<label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endfor %}
+        <button class="btn btn-light w-100 mt-2"><i class="bi bi-whatsapp me-1"></i>Send Meta's "hello_world" test</button></form>
+      {% if cfg.last_test %}<div class="small text-muted mt-2">{{ cfg.last_test }}</div>{% endif %}
+      {% if held %}
+      <form method="post" action="{% url 'comms:whatsapp_release' %}" class="mt-3">{% csrf_token %}
+        <div class="small mb-1">{{ held }} WhatsApp message(s) are waiting in the Outbox as click-to-send.</div>
+        <button class="btn btn-sm btn-outline-primary w-100">Queue held WhatsApp (agreed clients only)</button></form>{% endif %}
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">How to connect (one time)</h2>
+      <ol class="ps-3 mb-2">
+        <li>Use a <b>new mobile number</b> for the office WhatsApp Business account — a number already on the WhatsApp app must be removed from the app first.</li>
+        <li>At <span class="mono">business.facebook.com</span>: create the firm's Business portfolio and complete <b>business verification</b> (PAN / GST / registration certificate).</li>
+        <li>At <span class="mono">developers.facebook.com</span>: create an app of type <b>Business</b>, add <b>WhatsApp</b>, add the office number. Copy the <b>Phone number ID</b> and the <b>WhatsApp Business Account ID</b> here.</li>
+        <li>Create a <b>System User</b> with a <b>permanent access token</b> (permissions: whatsapp_business_messaging, whatsapp_business_management). On the server PC open <span class="mono">config.env</span> in Notepad and add:<br><span class="mono">OFFICE_WHATSAPP_TOKEN=the-token</span><br>then run <span class="mono">restart.bat</span>.</li>
+        <li>In WhatsApp Manager add a payment method (Meta charges per template message; utility messages cost much less than marketing).</li>
+        <li>For each message type above, open "Wording &amp; Meta text", submit that text to Meta as a <b>Utility</b> template, and once approved enter its name.</li>
+        <li>Here: test number, tick <i>Send WhatsApp automatically</i> with <i>Test mode</i> on, save, and send a test.</li>
+      </ol>
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Delivery ticks and client replies</h2>
+      <p class="mb-2">Meta reports delivered / read and sends client replies to this address — it works only when the app has a <b>public HTTPS address</b> (hosted later). On the office network messages still go out; ticks and replies are simply not received.</p>
+      <div class="mono small text-break mb-2">{{ webhook_url }}</div>
+      <p class="mb-1">Needs in config.env: <span class="mono">OFFICE_WHATSAPP_APP_SECRET</span> {% if has_secret %}<span class="rs-chip chip-green">set</span>{% else %}<span class="rs-chip chip-grey">not set</span>{% endif %} and <span class="mono">OFFICE_WHATSAPP_VERIFY_TOKEN</span> {% if has_verify %}<span class="rs-chip chip-green">set</span>{% else %}<span class="rs-chip chip-grey">not set</span>{% endif %}. Subscribe to the <b>messages</b> field.</p>
+      <p class="mb-0 text-muted">A client who replies <b>STOP</b> is marked as not agreeing, and is not messaged automatically again.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

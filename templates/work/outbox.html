@@ -5,7 +5,7 @@
   <div>
     <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Outbox</div>
     <h1>Outbox</h1>
-    <div class="sub">Reminders, acknowledgements and escalations prepared by the automation. Emails go out automatically once <a href="{% url 'comms:settings' %}">Mail settings</a> are complete. WhatsApp messages are click-to-send: open the message in WhatsApp, send it, then mark it sent.</div>
+    <div class="sub">Reminders, acknowledgements and escalations prepared by the automation. Emails go out automatically once <a href="{% url 'comms:settings' %}">Mail settings</a> are complete. WhatsApp goes automatically to clients who agreed, once <a href="{% url 'comms:whatsapp' %}">WhatsApp settings</a> are complete and Meta has approved the template; the rest are click-to-send: open the message in WhatsApp, send it, then mark it sent.</div>
   </div>
 </div>
 <div class="d-flex flex-wrap gap-2 mb-3">
@@ -28,7 +28,8 @@
     <div class="small mt-1">To: {% if m.to %}<span class="mono">{{ m.to }}</span>{% else %}<span class="rs-chip chip-amber">No {% if m.channel == 'EMAIL' %}email{% else %}mobile{% endif %} on record — update the client or call them</span>{% endif %}
       {% if m.client %} · <a href="{{ m.client.get_absolute_url }}">{{ m.client.name }}</a>{% endif %}{% if m.task %} · <a href="{{ m.task.get_absolute_url }}">task</a>{% endif %}
       {% if m.cancel_reason %} · <span class="text-muted">{{ m.cancel_reason }}</span>{% endif %}
-      {% if m.sent_at %} · <span class="text-success">sent {{ m.sent_at|date:"d-m-Y H:i" }}{% if m.sent_to and m.sent_to != m.to %} to {{ m.sent_to }} (test){% endif %}</span>{% endif %}
+      {% if m.sent_at %} · <span class="text-success">sent {{ m.sent_at|date:"d-m-Y H:i" }}{% if m.sent_to and m.sent_to != m.to and m.sent_to|slice:"-10:" != m.to|slice:"-10:" %} to {{ m.sent_to }} (test){% endif %}</span>{% endif %}
+      {% if m.delivery_status %} · <span class="rs-chip {% if m.delivery_status == 'read' %}chip-blue{% elif m.delivery_status == 'delivered' %}chip-green{% elif m.delivery_status == 'failed' %}chip-red{% else %}chip-grey{% endif %}"><i class="bi bi-check2{% if m.delivery_status != 'sent' %}-all{% endif %}"></i> {{ m.delivery_status|capfirst }}</span>{% endif %}
       {% if m.last_error %}<div class="text-danger">Attempt {{ m.attempts }}: {{ m.last_error }}</div>{% endif %}</div>
     <details class="mt-2"><summary class="small">Message text</summary><pre class="rs-msg">{{ m.body }}</pre></details>
     {% if m.status == 'FAILED' %}

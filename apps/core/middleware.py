@@ -4,8 +4,9 @@ from django.urls import reverse
 
 
 class LoginRequiredMiddleware:
-    """Every page needs a signed-in user, except the sign-in page and static files.
-    Client data must never be reachable by an anonymous visitor."""
+    """Every page needs a signed-in user, except the sign-in page, static files and the WhatsApp webhook (called by
+    Meta; it checks Meta's signature itself and shows nothing). Client data must never be reachable by an anonymous
+    visitor."""
 
     OPEN_PREFIXES = ("/static/", "/favicon.ico")
 
@@ -17,7 +18,7 @@ class LoginRequiredMiddleware:
         if (
             request.user.is_authenticated
             or path.startswith(self.OPEN_PREFIXES)
-            or path in (reverse("login"), reverse("health"))
+            or path in (reverse("login"), reverse("health"), reverse("comms:whatsapp_webhook"))
         ):
             return self.get_response(request)
         return redirect(f"{reverse(settings.LOGIN_URL)}?next={path}")

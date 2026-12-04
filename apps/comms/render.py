@@ -108,12 +108,16 @@ def task_context(task, today=None):
     }
 
 
-def initial_status(channel, to):
-    """Email goes out automatically once sending is set up; WhatsApp is always click-to-send for now."""
+def initial_status(channel, to, kind=None, client=None):
+    """Email goes out automatically once sending is set up. WhatsApp goes automatically only to a client who has
+    agreed to WhatsApp, for a message type whose template Meta has approved — otherwise it is click-to-send."""
     from apps.comms.models import MailSettings
+    from apps.comms.whatsapp import can_go_automatically
     from apps.work.models import OutgoingMessage
 
     if channel == OutgoingMessage.Channel.EMAIL and to and MailSettings.get().enabled:
+        return OutgoingMessage.Status.QUEUED
+    if channel == OutgoingMessage.Channel.WHATSAPP and can_go_automatically(kind, to, client):
         return OutgoingMessage.Status.QUEUED
     return OutgoingMessage.Status.HELD
 
@@ -123,9 +127,15 @@ def queue_message(dedupe_key, kind, channel, to, ctx, **fields):
     from apps.work.models import OutgoingMessage
 
     subject, body = render(kind, channel, ctx)
+    client = fields.get("client")
+    if client is None and fields.get("task") is not None:
+        client = fields["task"].client
+    # WhatsApp keeps the values, so the approved Meta template can be filled in when it is sent
+    params = ({k: str(v) for k, v in ctx.items() if k in PLACEHOLDERS}
+              if channel == OutgoingMessage.Channel.WHATSAPP else {})
     _, created = OutgoingMessage.objects.get_or_create(
         dedupe_key=dedupe_key[:120],
         defaults=dict(kind=kind, channel=channel, to=to or "", subject=subject or KIND_LABELS.get(kind, kind),
-                      body=body, status=initial_status(channel, to), **fields),
+                      body=body, status=initial_status(channel, to, kind, client), params=params, **fields),
     )
     return created

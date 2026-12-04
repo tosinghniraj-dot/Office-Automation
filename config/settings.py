@@ -20,7 +20,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "3.0.0 (Phase 3)"
+APP_VERSION = "3.5.0 (Phase 3.5)"
 
 
 def _load_config_env(path):

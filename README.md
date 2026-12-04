@@ -8,8 +8,9 @@ The firm's own web application for running the CA office: clients, compliance du
 | **1 – Masters** | Client master (GSTINs, contacts, DSCs), staff master with roles, service catalogue with due-date rules, compliance calendar, due-date extensions, Excel import/export, audit trail | Done |
 | 1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | Done |
 | 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
-| **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | **This release** |
-| 3.5 – Later in 3 | Reading client replies from the mailbox (IMAP), WhatsApp Business API, SMS to staff (after DLT) | Next |
+| **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
+| **3.5 – WhatsApp Business** | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | **This release** |
+| 3.6 – Later in 3 | Reading client replies from the mailbox (IMAP), SMS to staff (after DLT) | Next |
 | 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
 | 5 – Integration | MyTask history import, Tally export | |
 
@@ -20,8 +21,31 @@ The firm's own web application for running the CA office: clients, compliance du
 * **Clients get email and WhatsApp only — never SMS** (SMS is too easily spoofed). SMS is reserved for staff updates
   and stays off until DLT registration (TRAI TCCCPR, 2018) is decided.
 * **Nothing goes to a client automatically until a Partner switches email on** in *Mail settings* — and even then
-  **test mode** (on by default) sends every email to the office test address first. WhatsApp stays
-  **click-to-send**: the Outbox opens the message in WhatsApp; staff press Send and mark it sent.
+  **test mode** (on by default) sends every email to the office test address first.
+* **WhatsApp goes automatically only to a client who has agreed** (ticked on the client, with how they agreed —
+  WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
+  switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
+  the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 3.5 adds (WhatsApp Business)
+
+1. **WhatsApp settings** (*Setup → WhatsApp settings*, Partner only): Phone number ID, test mode and test number,
+   sending hours (default 9–19), daily limit (default 200), and a test send with Meta's ready-made `hello_world`
+   template. The **access token is never stored in the database**: put it in `config.env` as
+   `OFFICE_WHATSAPP_TOKEN=...` and run `windows\restart.bat`. Step-by-step Meta set-up is on the page.
+2. **Consent per client:** *Agreed to WhatsApp messages* and *How the client agreed* on the client form; the date is
+   recorded. Without it, messages to that client stay click-to-send.
+3. **Templates for Meta:** each WhatsApp message type (data reminder, overdue reminder, acknowledgement) shows the
+   **text to submit to Meta** — the firm name written in, each placeholder as `{{1}}`, `{{2}}` … — with sample values.
+   Submit it as a *Utility* template; once approved, enter its name. If the office later changes the wording, the
+   link is removed automatically, so a client never receives a text different from what the app shows.
+4. **Sending** every minute with the same safety rules as email: hours, daily limit, test mode, reminders re-checked
+   just before sending, withdrawn consent never messaged, network errors retried twice, a refusal by Meta marked
+   *Failed* at once with Meta's reason.
+5. **Webhook** `/messages/whatsapp/webhook/` (needs a public HTTPS address, i.e. once hosted): delivered / read
+   ticks in the Outbox, client replies in *Office control → WhatsApp replies*, and a client who replies **STOP** is
+   marked as not agreeing. Every call must carry Meta's signature (`OFFICE_WHATSAPP_APP_SECRET`); the handshake uses
+   `OFFICE_WHATSAPP_VERIFY_TOKEN`. On the office LAN, messages still go out; ticks and replies are not received.
 
 ## What Phase 3 adds
 
@@ -113,10 +137,11 @@ PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve ov
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-69 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+91 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
 lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
 review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
-stale reminders), templates, reports, and that every page opens for the right roles.
+stale reminders), templates, reports, WhatsApp Business (Meta template text, consent, sending rules, refusals and
+retries, webhook signature, delivery ticks, replies and STOP), and that every page opens for the right roles.
 
 ## Layout
 
@@ -127,7 +152,8 @@ apps/accounts/     staff (roles, skills, level, leave, lock-out)
 apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Excel/CSV import
 apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
 apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
-apps/comms/        mail settings, message templates (render.py), email engine (sender.py)
+apps/comms/        mail and WhatsApp settings, message templates (render.py), email engine (sender.py),
+                   WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies
 apps/reports/      daily and monthly office reports (daily.py)
 serve.py           office-PC server (waitress + automation thread)
 windows/           install / start / stop / autostart / firewall scripts

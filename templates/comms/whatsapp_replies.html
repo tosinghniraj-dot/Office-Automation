@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp replies{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / WhatsApp replies</div>
+    <h1>WhatsApp replies</h1>
+    <div class="sub">Messages clients sent to the office WhatsApp Business number. If a client sent data, record it in the <a href="{% url 'work:inout' %}">In-Out register</a> so the work moves on. Replies arrive only when the app has a public HTTPS address (see WhatsApp settings).</div>
+  </div>
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="rs-chip {% if show == 'open' %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?show=open">To look at · {{ open_count }}</a>
+  <a class="rs-chip {% if show != 'open' %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?show=all">All</a>
+</div>
+<section class="rs-card overflow-hidden">
+  {% for r in page %}
+  <article class="px-4 py-3 {% if not forloop.first %}border-top{% endif %}">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="rs-chip chip-green"><i class="bi bi-whatsapp"></i> {{ r.kind }}</span>
+      {% if r.client %}<a href="{{ r.client.get_absolute_url }}" class="fw-semibold">{{ r.client.name }}</a>{% else %}<span class="rs-chip chip-amber">Unknown number</span>{% endif %}
+      <span class="mono small">+{{ r.from_number }}</span>
+      <span class="ms-auto small text-muted">{{ r.received_at|date:"d-m-Y H:i" }}</span>
+    </div>
+    <pre class="rs-msg mt-2 mb-2">{{ r.text }}</pre>
+    {% if r.handled %}<div class="small text-success">Looked at{% if r.handled_by %} by {{ r.handled_by }}{% endif %}</div>
+    {% else %}<form method="post" action="{% url 'comms:whatsapp_reply_handled' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-light"><i class="bi bi-check2 me-1"></i>Mark looked at</button></form>{% endif %}
+  </article>
+  {% empty %}
+  <div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No replies here</div></div>
+  {% endfor %}
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}

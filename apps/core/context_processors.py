@@ -40,6 +40,9 @@ def shell(request):
             nav["my_open"] = Task.objects.filter(assigned_to=user, stage__in=OPEN_STAGES[1:]).count()
             if user.can_edit_masters:
                 nav["held"] = OutgoingMessage.objects.filter(status=OutgoingMessage.Status.HELD).count()
+                from apps.comms.models import WhatsAppInbound
+
+                nav["wa_replies"] = WhatsAppInbound.objects.filter(handled=False).count()
             if user.is_partner:
                 nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
         except Exception:  # pragma: no cover

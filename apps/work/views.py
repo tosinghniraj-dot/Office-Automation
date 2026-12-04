@@ -384,7 +384,7 @@ def outbox(request):
     page = Paginator(msgs, 40).get_page(request.GET.get("page"))
     for m in page:
         m.wa_link = m.mail_link = ""
-        if m.channel == OutgoingMessage.Channel.WHATSAPP and m.to:
+        if m.channel == OutgoingMessage.Channel.WHATSAPP and m.to and m.status != OutgoingMessage.Status.QUEUED:
             digits = "".join(ch for ch in m.to if ch.isdigit())[-10:]
             m.wa_link = f"https://wa.me/91{digits}?text={quote(m.body)}"
         elif m.channel == OutgoingMessage.Channel.EMAIL and m.to:
