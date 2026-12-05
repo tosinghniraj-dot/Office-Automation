@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Import portal logins{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div>
+  <div class="rs-crumbs"><a href="{% url 'vault:home' %}">Credential vault</a> / Import</div>
+  <h1>Import portal logins</h1>
+  <div class="sub">1. Download the template (saved logins are listed, passwords blank). 2. Fill new or changed passwords only — a blank password keeps the saved one. 3. Import, check the review, confirm. 4. Delete the Excel file and empty the Recycle Bin.</div></div>
+  <a class="btn btn-light" href="{% url 'vault:template' %}"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Download template</a></div>
+{% if not vault.unlocked %}<div class="alert alert-warning small py-2">Unlock the vault first: passwords are encrypted while the file is read.</div>{% endif %}
+{% if result %}
+<section class="rs-card overflow-hidden mb-3">
+  <div class="rs-card-pad pb-2"><h2 class="rs-card-title mb-0">Review — {{ result.count }} change(s){% if not result.valid %} · <span class="text-danger">fix the rows marked and import again</span>{% endif %}</h2></div>
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Row</th><th>File No.</th><th>Client</th><th>Portal</th><th>Label</th><th class="pe-4">Action</th></tr></thead>
+    <tbody>{% for r in result.rows %}<tr class="{% if r.error %}table-danger{% endif %}"><td class="ps-4">{{ r.row }}</td><td>{{ r.file_no }}</td><td>{{ r.client }}</td><td>{{ r.portal }}</td><td>{{ r.label }}</td><td class="pe-4">{% if r.error %}<b>{{ r.error }}</b>{% else %}{{ r.action }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if result.valid %}<form method="post" class="rs-card-pad">{% csrf_token %}<input type="hidden" name="token" value="{{ result.token }}"><button class="btn btn-primary"><i class="bi bi-shield-lock me-1"></i>Save {{ result.count }} change(s) encrypted</button> <span class="small text-muted">The review is valid for 10 minutes.</span></form>{% endif %}
+</section>{% endif %}
+<form method="post" enctype="multipart/form-data" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+  <div class="row g-3 mb-3">{% with field=form.file %}{% include "includes/_field.html" %}{% endwith %}</div>
+  <button class="btn btn-light"><i class="bi bi-search me-1"></i>Check the file</button>
+</form>
+{% endblock %}

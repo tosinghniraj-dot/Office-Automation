@@ -13,6 +13,7 @@ import logging
 from datetime import timedelta
 
 from django.core.mail import EmailMessage, get_connection
+from django.core.mail.message import make_msgid
 from django.db.models import Q
 from django.utils import timezone
 
@@ -96,10 +97,14 @@ def send_queued(now=None):
                 conn = connection(cfg)
                 conn.open()
             email, actual = build_email(cfg, m, m.to, m.subject, m.body)
+            # our own Message-ID, so a client's reply (In-Reply-To) can be traced back to this task
+            msg_id = make_msgid(domain=(cfg.username.rsplit("@", 1)[-1] or None))
+            email.extra_headers["Message-ID"] = msg_id
             email.connection = conn
             email.send()
             m.status, m.sent_at, m.sent_to, m.last_error = OutgoingMessage.Status.SENT, timezone.now(), actual, ""
-            m.save(update_fields=["status", "sent_at", "sent_to", "last_error"])
+            m.email_message_id = msg_id[:255]
+            m.save(update_fields=["status", "sent_at", "sent_to", "last_error", "email_message_id"])
             sent += 1
         except Exception as exc:  # network, login, refused recipient...
             logger.warning("Email %s failed: %s", m.pk, exc)

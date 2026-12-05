@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -217,12 +217,35 @@ def connect_devices(request):
 
     from apps.core.models import OfficeSettings
 
+    from apps.core import tls
+
     port = request.get_port() or str(OfficeSettings.get().server_port)
+    scheme = "https" if request.is_secure() else "http"
     links = []
     for ip in _lan_addresses():
-        url = f"http://{ip}:{port}/"
+        url = f"{scheme}://{ip}:{port}/"
         links.append({"url": url, "svg": segno.make(url, error="m").svg_inline(scale=5, dark="#13284D")})
-    return render(request, "core/connect.html", {"links": links, "current": request.build_absolute_uri("/")})
+    ca = _ca_path()
+    return render(request, "core/connect.html", {
+        "links": links, "current": request.build_absolute_uri("/"), "secure": request.is_secure(),
+        "ca_fingerprint": tls.fingerprint(ca) if ca.exists() else "",
+    })
+
+
+def _ca_path():
+    from django.conf import settings as dj
+
+    return dj.BASE_DIR / "certs" / "office-ca.crt"
+
+
+def office_certificate(request):
+    """The office CA certificate (public; no key), so PCs and phones can trust the office https address."""
+    ca = _ca_path()
+    if not ca.exists():
+        return HttpResponse("HTTPS is not switched on.", status=404, content_type="text/plain")
+    resp = HttpResponse(ca.read_bytes(), content_type="application/x-x509-ca-cert")
+    resp["Content-Disposition"] = 'attachment; filename="office-ca.crt"'
+    return resp
 
 
 def firm_settings(request):

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Credential vault{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Credential vault</div>
+    <h1>Credential vault</h1>
+    <div class="sub">Clients' portal logins — income tax, GST, TRACES, MCA, EPFO, ESIC and others. Passwords are stored encrypted and shown only to staff assigned to the client, for a reason, and every view is recorded. Banking credentials are not kept here.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'vault:add' %}{% if client_filter %}?client={{ client_filter.pk }}{% endif %}"><i class="bi bi-plus-lg me-1"></i>Add login</a>
+    {% if user.is_partner %}<a class="btn btn-light" href="{% url 'vault:import' %}"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import</a>
+    <a class="btn btn-light" href="{% url 'vault:log' %}"><i class="bi bi-eye me-1"></i>Who viewed</a>
+    <a class="btn btn-light" href="{% url 'vault:portals' %}"><i class="bi bi-list-ul me-1"></i>Portals</a>{% endif %}
+  </div>
+</div>
+
+{% if not safe %}<div class="alert alert-warning small py-2"><b>Not a secure connection.</b> Passwords are shown only over the office <b>https://</b> address (or on the server PC itself). Ask the Partner to switch on HTTPS (see "Connect devices").</div>{% endif %}
+
+<div class="rs-card rs-verdict mb-3">
+  <span class="ic ic-{% if vault.unlocked %}green{% elif set_up %}amber{% else %}grey{% endif %}"><i class="bi bi-{% if vault.unlocked %}unlock{% else %}lock{% endif %}"></i></span>
+  <div class="flex-grow-1">
+    {% if not set_up %}<div class="eyebrow">Not set up</div><div class="small">A Partner sets up the vault once, with a recovery passphrase.</div>
+    {% elif vault.unlocked %}<div class="eyebrow" style="color: var(--rs-green-dark)">Unlocked</div><div class="small">By {{ vault.by }} at {{ vault.since|date:"d-m-Y H:i" }} — until that Partner signs out (12 hours at most).</div>
+    {% else %}<div class="eyebrow" style="color: var(--rs-amber-dark)">Locked</div><div class="small">Saved passwords can be shown only after a Partner unlocks the vault. Logins can still be listed.</div>{% endif %}
+  </div>
+  {% if user.is_partner %}
+    {% if not set_up %}
+    <form method="post" action="{% url 'vault:setup' %}" class="d-flex flex-wrap gap-2 align-items-end" autocomplete="off">{% csrf_token %}
+      <div><label class="form-label small mb-0" for="{{ setup_form.passphrase.id_for_label }}">{{ setup_form.passphrase.label }}</label>{{ setup_form.passphrase }}</div>
+      <div><label class="form-label small mb-0" for="{{ setup_form.confirm.id_for_label }}">{{ setup_form.confirm.label }}</label>{{ setup_form.confirm }}</div>
+      <button class="btn btn-primary">Set up vault</button>
+      <div class="w-100 small text-muted">{{ setup_form.passphrase.help_text }}</div></form>
+    {% elif vault.unlocked %}
+    <form method="post" action="{% url 'vault:lock' %}">{% csrf_token %}<button class="btn btn-outline-secondary"><i class="bi bi-lock me-1"></i>Lock now</button></form>
+    {% else %}
+    <form method="post" action="{% url 'vault:unlock' %}" class="d-flex flex-wrap gap-2 align-items-end" autocomplete="off">{% csrf_token %}
+      {% if dpapi %}<div><label class="form-label small mb-0" for="{{ unlock_form.password.id_for_label }}">{{ unlock_form.password.label }}</label>{{ unlock_form.password }}</div>{% endif %}
+      <div><label class="form-label small mb-0" for="{{ unlock_form.passphrase.id_for_label }}">{% if dpapi %}{{ unlock_form.passphrase.label }}{% else %}Recovery passphrase{% endif %}</label>{{ unlock_form.passphrase }}</div>
+      <button class="btn btn-primary"><i class="bi bi-unlock me-1"></i>Unlock</button></form>
+    {% endif %}
+  {% endif %}
+</div>
+
+<form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  <input class="form-control form-control-sm" style="max-width: 240px" name="q" value="{{ q }}" placeholder="Client, file no. or login ID">
+  <select class="form-select form-select-sm" style="max-width: 220px" name="portal" data-autosubmit><option value="">All portals</option>{% for p in portals %}<option value="{{ p.code }}" {% if p.code == portal %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  <select class="form-select form-select-sm" style="max-width: 220px" name="status" data-autosubmit><option value="">Any status</option>{% for v, l in statuses %}<option value="{{ v }}" {% if v == status %}selected{% endif %}>{{ l|truncatechars:30 }}</option>{% endfor %}</select>
+  {% if client_filter %}<input type="hidden" name="client" value="{{ client_filter.pk }}"><span class="rs-chip chip-blue">{{ client_filter.name }} · <a href="?">all clients</a></span>{% endif %}
+  {% if rejected %}<a class="rs-chip chip-red text-decoration-none" href="?status=REJECTED">{{ rejected }} rejected — need the new password</a>{% endif %}
+</form>
+
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Client</th><th>Portal</th><th>Login ID</th><th>Registered on portal</th><th>Status</th><th style="min-width: 330px">Password</th><th class="pe-4"></th></tr></thead>
+    <tbody>{% for c in page %}
+      <tr><td class="ps-4"><a href="{{ c.client.get_absolute_url }}">{{ c.client.name }}</a> <span class="small text-muted">({{ c.client.file_no }})</span></td>
+        <td>{% if c.portal.url %}<a href="{{ c.portal.url }}" target="_blank" rel="noopener noreferrer">{{ c.portal.name }} <i class="bi bi-box-arrow-up-right small"></i></a>{% else %}{{ c.portal.name }}{% endif %}{% if c.label %}<div class="small text-muted">{{ c.label }}</div>{% endif %}</td>
+        <td class="mono">{{ c.login_id }}</td>
+        <td class="small">{{ c.mobile_hint }}{% if c.email_hint %}<div>{{ c.email_hint }}</div>{% endif %}</td>
+        <td><span class="rs-chip chip-{{ c.tone }}">{{ c.get_status_display|truncatechars:20 }}</span><div class="small text-muted">changed {{ c.changed_at|date:"d-m-Y" }}</div></td>
+        <td>{% if vault.unlocked and safe %}
+          <form class="vault-reveal d-flex flex-wrap gap-1 align-items-center" method="post" action="{% url 'vault:reveal' c.pk %}">{% csrf_token %}
+            <input class="form-control form-control-sm" style="width: 150px" name="reason" placeholder="Reason, e.g. 3B Nov" required minlength="3" maxlength="200" autocomplete="off">
+            <button class="btn btn-sm btn-light" name="action" value="VIEW" title="Show for 30 seconds"><i class="bi bi-eye"></i></button>
+            <button class="btn btn-sm btn-light" name="action" value="COPY" title="Copy"><i class="bi bi-clipboard"></i></button>
+            <code class="vault-out ms-1" hidden></code><span class="vault-msg small text-danger"></span></form>
+          {% else %}<span class="small text-muted">{% if not safe %}https only{% else %}locked{% endif %}</span>{% endif %}</td>
+        <td class="pe-4 text-nowrap">
+          <a class="btn btn-sm btn-light" href="{% url 'vault:edit' c.pk %}" title="Update"><i class="bi bi-pencil"></i></a>
+          <form method="post" action="{% url 'vault:mark' c.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            {% if c.status == 'REJECTED' %}<button class="btn btn-sm btn-light" name="status" value="WORKING" title="Login worked"><i class="bi bi-check2"></i></button>
+            {% else %}<button class="btn btn-sm btn-light" name="status" value="REJECTED" title="Portal rejected the password"><i class="bi bi-x-octagon"></i></button>{% endif %}</form></td></tr>
+    {% empty %}<tr><td colspan="7"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No portal logins here</div><div>Add them one by one, or a Partner imports them from the Excel template.</div></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+{% if user.is_partner and set_up %}<div class="small mt-3 d-flex gap-3"><a href="{% url 'vault:passphrase' %}">Change recovery passphrase</a>{% for e in events %}<span class="text-muted">{{ e.at|date:"d-m H:i" }} {{ e.text }}</span>{% endfor %}</div>{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vault.js' %}"></script>{% endblock %}

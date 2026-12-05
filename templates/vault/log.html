@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Who viewed passwords{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div>
+  <div class="rs-crumbs"><a href="{% url 'vault:home' %}">Credential vault</a> / Who viewed</div>
+  <h1>Who viewed passwords</h1>
+  <div class="sub">Every view, copy, change and refusal, with the reason given. Choose a staff member to see which passwords they have seen — change those when the person leaves.</div></div></div>
+<form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  <select class="form-select form-select-sm" style="max-width: 240px" name="user" data-autosubmit><option value="">All staff</option>{% for u in users %}<option value="{{ u.pk }}" {% if u.pk|stringformat:"s" == uid %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}</select>
+  <input class="form-control form-control-sm" style="max-width: 170px" type="date" name="day" value="{{ day|date:'Y-m-d' }}">
+  <button class="btn btn-sm btn-light">Show</button>
+</form>
+{% if viewed is not None %}<section class="rs-card rs-card-pad mb-3"><h2 class="rs-card-title">Passwords this person has viewed or copied ({{ viewed|length }})</h2>
+  <div class="d-flex flex-wrap gap-2">{% for c in viewed %}<a class="rs-chip chip-amber text-decoration-none" href="{% url 'vault:edit' c.pk %}">{{ c }}</a>{% empty %}<span class="small text-muted">None.</span>{% endfor %}</div></section>{% endif %}
+<section class="rs-card overflow-hidden mb-3">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">When</th><th>Who</th><th>Action</th><th>Client</th><th>Portal</th><th>Reason</th><th class="pe-4">From</th></tr></thead>
+    <tbody>{% for a in page %}<tr><td class="ps-4">{{ a.at|date:"d-m-Y H:i" }}</td><td>{{ a.user }}</td><td><span class="rs-chip chip-{% if a.action == 'DENIED' %}red{% elif a.action == 'VIEW' or a.action == 'COPY' %}amber{% else %}grey{% endif %}">{{ a.get_action_display }}</span></td><td>{{ a.client.name|default:"" }}</td><td>{{ a.portal }}</td><td>{{ a.reason }}</td><td class="pe-4 mono small">{{ a.ip|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="7"><div class="rs-empty"><div class="t">Nothing recorded</div></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+<section class="rs-card rs-card-pad small"><h2 class="rs-card-title">Vault events</h2>{% for e in events %}<div>{{ e.at|date:"d-m-Y H:i" }} · {{ e.user|default:"automatic" }} · {{ e.text }}</div>{% endfor %}</section>
+{% endblock %}

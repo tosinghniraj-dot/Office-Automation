@@ -194,12 +194,25 @@ def run(today=None, force=False, backup=True, now=None):
             logger.exception("Email sending failed")
             summary["email"] = {"error": str(exc)}
         try:
+            from apps.comms import mailreader
+
+            summary["mail_read"] = mailreader.read_mailbox(now)
+        except Exception as exc:  # reading must never stop the rest of the automation
+            logger.exception("Reading the mailbox failed")
+            summary["mail_read"] = {"error": str(exc)}
+        try:
             from apps.comms import whatsapp
 
             summary["whatsapp"] = whatsapp.send_queued(now)
         except Exception as exc:
             logger.exception("WhatsApp sending failed")
             summary["whatsapp"] = {"error": str(exc)}
+        try:
+            from apps.vault.keyring import purge_old_previous
+
+            purge_old_previous()  # previous passwords are kept 30 days only
+        except Exception:
+            logger.exception("Vault clean-up failed")
         if backup:
             try:
                 summary["backup"] = str(backup_database(today, cfg) or "")

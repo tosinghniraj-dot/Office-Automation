@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Record receipt{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:receipts' %}">Receipts</a> / New</div>
+    <h1>Record receipt</h1>
+    <div class="sub">Leave the allocations blank to settle the oldest invoices first. Amount received plus TDS is what the client has paid.</div>
+  </div>
+</div>
+<form method="get" class="rs-card rs-card-pad mb-3 d-flex gap-2 align-items-end">
+  <div style="min-width: 320px"><label class="form-label small mb-0" for="pick">Client</label>
+    <select class="form-select" id="pick" name="client" data-autosubmit><option value="">— choose —</option>
+      {% for c in form.fields.client.queryset %}<option value="{{ c.pk }}" {% if client and c.pk == client.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn btn-light">Show open invoices</button></noscript>
+</form>
+{% if client %}
+<form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <input type="hidden" name="client" value="{{ client.pk }}">
+  <div class="row g-3 mb-3">{% for name in "date amount tds mode reference notes"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+  <div class="rs-section-title">Open invoices of {{ client.name }}</div>
+  {% if open_invs %}<div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Invoice</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Balance</th><th style="width: 160px">Allocate (₹)</th></tr></thead>
+    <tbody>{% for i in open_invs %}<tr><td class="mono">{{ i.number }}</td><td>{{ i.date|date:"d-m-Y" }}</td><td class="text-end">{{ i.total|inr:2 }}</td><td class="text-end">{{ i.balance|inr:2 }}</td>
+      <td><input class="form-control form-control-sm" name="alloc_{{ i.pk }}" inputmode="decimal" value="{{ alloc_values|get_item:i.pk|default:'' }}"></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="small text-muted mb-3">No open invoices — the whole amount will be kept on account (an advance).</div>{% endif %}
+  <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Record receipt</button>
+</form>
+{% endif %}
+{% endblock %}

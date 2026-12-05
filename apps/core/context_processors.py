@@ -43,6 +43,16 @@ def shell(request):
                 from apps.comms.models import WhatsAppInbound
 
                 nav["wa_replies"] = WhatsAppInbound.objects.filter(handled=False).count()
+                from apps.comms.models import InboundEmail
+
+                nav["client_mail"] = InboundEmail.objects.filter(status=InboundEmail.Status.NEW).count()
+                from apps.billing.models import Invoice
+
+                nav["drafts"] = Invoice.objects.filter(status=Invoice.Status.DRAFT).count()
+            from apps.vault.access import clients_for
+            from apps.vault.models import Credential
+
+            nav["vault_rejected"] = Credential.objects.filter(status="REJECTED", client__in=clients_for(user)).count()
             if user.is_partner:
                 nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
         except Exception:  # pragma: no cover

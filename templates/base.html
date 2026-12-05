@@ -34,9 +34,16 @@
     <div class="rs-navhead">Office control</div>
     <a href="{% url 'work:outbox' %}" class="rs-nav {% nav_active 'work:outbox' %}"><i class="bi bi-envelope-paper"></i><span>Outbox</span>{% if nav.held %}<span class="rs-count">{{ nav.held }}</span>{% endif %}</a>
     <a href="{% url 'work:leave' %}" class="rs-nav {% nav_active 'work:leave' %}"><i class="bi bi-calendar-x"></i><span>Staff leave</span></a>
+    <a href="{% url 'vault:home' %}" class="rs-nav {% nav_active 'vault:' %}"><i class="bi bi-shield-lock"></i><span>Credential vault</span>{% if nav.vault_rejected %}<span class="rs-count">{{ nav.vault_rejected }}</span>{% endif %}</a>
+    <a href="{% url 'comms:client_mail' %}" class="rs-nav {% nav_active 'comms:client_mail' %}"><i class="bi bi-inbox"></i><span>Client mail</span>{% if nav.client_mail %}<span class="rs-count">{{ nav.client_mail }}</span>{% endif %}</a>
     <a href="{% url 'comms:whatsapp_replies' %}" class="rs-nav {% nav_active 'comms:whatsapp_replies' %}"><i class="bi bi-whatsapp"></i><span>WhatsApp replies</span>{% if nav.wa_replies %}<span class="rs-count">{{ nav.wa_replies }}</span>{% endif %}</a>
     <a href="{% url 'comms:templates' %}" class="rs-nav {% nav_active 'comms:templates' 'comms:template_edit' %}"><i class="bi bi-chat-square-text"></i><span>Message templates</span></a>
     {% if user.is_partner %}<a href="{% url 'work:approvals' %}" class="rs-nav {% nav_active 'work:approvals' %}"><i class="bi bi-check2-square"></i><span>Time approvals</span>{% if nav.unapproved %}<span class="rs-count">{{ nav.unapproved }}</span>{% endif %}</a>{% endif %}
+    {% if user.can_edit_masters %}<div class="rs-navhead">Billing</div>
+    <a href="{% url 'billing:invoices' %}" class="rs-nav {% nav_active 'billing:invoices' 'billing:invoice' 'billing:invoice_' %}"><i class="bi bi-receipt"></i><span>Invoices</span>{% if nav.drafts %}<span class="rs-count">{{ nav.drafts }}</span>{% endif %}</a>
+    <a href="{% url 'billing:receipts' %}" class="rs-nav {% nav_active 'billing:receipt' %}"><i class="bi bi-cash-coin"></i><span>Receipts</span></a>
+    <a href="{% url 'billing:outstanding' %}" class="rs-nav {% nav_active 'billing:outstanding' %}"><i class="bi bi-hourglass-split"></i><span>Outstanding</span></a>
+    {% if user.is_partner %}<a href="{% url 'billing:profitability' %}" class="rs-nav {% nav_active 'billing:profitability' %}"><i class="bi bi-graph-up-arrow"></i><span>Profitability</span></a>{% endif %}{% endif %}
     <div class="rs-navhead">Reports</div>
     <a href="{% url 'reports:daily' %}" class="rs-nav {% nav_active 'reports:daily' %}"><i class="bi bi-clipboard-data"></i><span>Daily report</span></a>
     <a href="{% url 'reports:monthly' %}" class="rs-nav {% nav_active 'reports:monthly' %}"><i class="bi bi-bar-chart-line"></i><span>Monthly report</span></a>
@@ -55,6 +62,7 @@
     <a href="{% url 'firm_settings' %}" class="rs-nav {% nav_active 'firm_settings' %}"><i class="bi bi-gear"></i><span>Firm settings</span></a>
     <a href="{% url 'work:office_settings' %}" class="rs-nav {% nav_active 'work:office_settings' %}"><i class="bi bi-sliders"></i><span>Automation settings</span></a>
     <a href="{% url 'comms:settings' %}" class="rs-nav {% nav_active 'comms:settings' %}"><i class="bi bi-envelope-at"></i><span>Mail settings</span></a>
+    <a href="{% url 'billing:settings' %}" class="rs-nav {% nav_active 'billing:settings' %}"><i class="bi bi-receipt-cutoff"></i><span>Billing settings</span></a>
     <a href="{% url 'comms:whatsapp' %}" class="rs-nav {% nav_active 'comms:whatsapp' %}"><i class="bi bi-whatsapp"></i><span>WhatsApp settings</span></a>
     <a href="{% url 'activity_log' %}" class="rs-nav {% nav_active 'activity_log' %}"><i class="bi bi-journal-text"></i><span>Audit trail</span></a>
     {% endif %}
@@ -62,8 +70,8 @@
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 3.5 — WhatsApp Business</div>
-        <div class="d">Email goes out automatically once Mail settings are done. WhatsApp goes automatically to clients who agreed, once Meta approves the templates; otherwise it is click-to-send from the Outbox.</div>
+        <div class="t">Phase 4.5 — Credential vault</div>
+        <div class="d">Clients' portal logins, encrypted; shown over HTTPS to assigned staff for a reason, every view recorded.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>

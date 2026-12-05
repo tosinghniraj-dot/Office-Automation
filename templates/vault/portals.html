@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Portals{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div>
+  <div class="rs-crumbs"><a href="{% url 'vault:home' %}">Credential vault</a> / Portals</div>
+  <h1>Portals</h1><div class="sub">Tax and statutory portals whose logins the vault keeps. Banking, UPI, card and demat logins are not allowed.</div></div></div>
+<div class="row g-3">
+  <div class="col-xl-7"><section class="rs-card overflow-hidden"><div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Portal</th><th>Code</th><th>Login ID is usually</th><th class="pe-4 text-end">Logins</th></tr></thead>
+    <tbody>{% for p in rows %}<tr class="{% if not p.is_active %}text-muted{% endif %}"><td class="ps-4">{{ p.name }}</td><td class="mono">{{ p.code }}</td><td>{{ p.login_hint }}</td><td class="pe-4 text-end">{{ p.n }}</td></tr>{% endfor %}</tbody>
+  </table></div></section></div>
+  <div class="col-xl-5"><form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+    <h2 class="rs-card-title">Add a portal</h2>
+    {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="row g-3 mb-3">{% for field in form %}{% include "includes/_field.html" %}{% endfor %}</div>
+    <button class="btn btn-primary">Add portal</button></form></div>
+</div>
+{% endblock %}
