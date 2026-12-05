@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if cred %}Update login{% else %}Add login{% endif %}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'vault:home' %}">Credential vault</a> / {% if cred %}{{ cred }}{% else %}Add login{% endif %}</div>
+    <h1>{% if cred %}Update portal login{% else %}Add portal login{% endif %}</h1>
+    <div class="sub">The password is write-only here: it is encrypted when saved and never shown on this page. {% if cred %}A changed password replaces the saved one; the previous one is kept encrypted for 30 days.{% endif %}</div>
+  </div>
+</div>
+{% if not vault.unlocked %}<div class="alert alert-warning small py-2">The vault is locked: details can be changed, but a password can be saved only after a Partner unlocks the vault.</div>{% endif %}
+<form method="post" class="rs-card rs-card-pad" novalidate autocomplete="off">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row g-3 mb-3">{% for field in form %}{% include "includes/_field.html" %}{% endfor %}</div>
+  <div class="d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-shield-lock me-1"></i>Save</button><a class="btn btn-light" href="{% url 'vault:home' %}">Cancel</a></div>
+</form>
+{% if cred %}
+<div class="d-flex flex-wrap gap-2 mt-3">
+  {% if cred.previous_secret and user.can_edit_masters %}<form method="post" action="{% url 'vault:undo' cred.pk %}" data-confirm="Put back the previous password of {{ cred }}?">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Restore previous password (kept until {{ cred.previous_until|date:"d-m-Y" }})</button></form>{% endif %}
+  {% if user.is_partner %}<form method="post" action="{% url 'vault:delete' cred.pk %}" data-confirm="Delete {{ cred }} from the vault?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete login</button></form>{% endif %}
+</div>{% endif %}
+{% endblock %}

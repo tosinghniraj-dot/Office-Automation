@@ -21,6 +21,20 @@
   <div class="col-12"><div class="alert alert-warning">No office-network address found. Check that this PC is connected to the office Wi-Fi / LAN.</div></div>
   {% endfor %}
   <div class="col-xl-4">
+    <section class="rs-card rs-card-pad small mb-3">
+      <h2 class="rs-card-title">Secure connection (HTTPS)</h2>
+      {% if ca_fingerprint %}
+      <p class="mb-2">{% if secure %}<span class="rs-chip chip-green">This connection is HTTPS</span>{% else %}<span class="rs-chip chip-amber">Open the https:// address</span>{% endif %}</p>
+      <ol class="ps-3 mb-2">
+        <li>On each office PC: download the <a href="{% url 'office_certificate' %}">office certificate</a>, put it next to <span class="mono">install_office_certificate.bat</span> (from the server PC's <span class="mono">windows</span> folder) and run that, or double-click the certificate → Install → Current user → "Trusted Root Certification Authorities".</li>
+        <li>Phones: open the certificate link and install it as a CA certificate (Android: Settings → Security → Encryption → Install a certificate; iPhone: install the profile, then trust it in Settings → General → About → Certificate Trust Settings).</li>
+        <li>Before trusting it, compare its SHA-256 fingerprint with the one shown on the server PC: <div class="mono" style="word-break: break-all">{{ ca_fingerprint }}</div></li>
+      </ol>
+      <div class="text-muted">The certificate can vouch only for this office PC and private network addresses, never for a real website.</div>
+      {% else %}
+      <p class="mb-0">Off. Passwords in the Credential vault are shown only over HTTPS. On the server PC run <span class="mono">windows\enable_https.bat</span>, then <span class="mono">restart.bat</span>.</p>
+      {% endif %}
+    </section>
     <section class="rs-card rs-card-pad small">
       <h2 class="rs-card-title">If it does not open</h2>
       <ol class="ps-3 mb-0">

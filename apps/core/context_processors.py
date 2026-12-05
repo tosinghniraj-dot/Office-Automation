@@ -49,6 +49,10 @@ def shell(request):
                 from apps.billing.models import Invoice
 
                 nav["drafts"] = Invoice.objects.filter(status=Invoice.Status.DRAFT).count()
+            from apps.vault.access import clients_for
+            from apps.vault.models import Credential
+
+            nav["vault_rejected"] = Credential.objects.filter(status="REJECTED", client__in=clients_for(user)).count()
             if user.is_partner:
                 nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
         except Exception:  # pragma: no cover

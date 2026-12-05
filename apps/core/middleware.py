@@ -18,7 +18,8 @@ class LoginRequiredMiddleware:
         if (
             request.user.is_authenticated
             or path.startswith(self.OPEN_PREFIXES)
-            or path in (reverse("login"), reverse("health"), reverse("comms:whatsapp_webhook"))
+            or path in (reverse("login"), reverse("health"), reverse("comms:whatsapp_webhook"),
+                        reverse("office_certificate"))
         ):
             return self.get_response(request)
         return redirect(f"{reverse(settings.LOGIN_URL)}?next={path}")

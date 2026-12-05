@@ -12,7 +12,8 @@ The firm's own web application for running the CA office: clients, compliance du
 | 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
 | 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
 | 3.7 – Later | SMS to staff (after DLT) | On hold |
-| **4 – Revenue** | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | **This release** |
+| 4 – Revenue | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | Done |
+| **4.5 – Credential vault** | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | **This release** |
 | 5 – Integration | MyTask history import, Tally export | |
 
 ## Office decisions built in
@@ -27,6 +28,43 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 4.5 adds (Credential vault and HTTPS)
+
+**Office decisions:** passwords are seen by the staff assigned to the client (the Partner sees all), for a reason,
+every view recorded; HTTPS on the office network; **no banking, UPI, card or demat logins**; one vault for the office
+(the GST Reco App keeps its own until this one is fully in use). Put a client consent clause in the engagement letter.
+
+1. **Upgrading from 4.0:** run `windows\install.bat` once more first — it adds two packages (`cryptography`,
+   `cheroot`); answer N to the Partner question. Data and settings are kept.
+   **Switch HTTPS on** (server PC): run `windows\enable_https.bat`, then `restart.bat`. It makes the office's
+   own certificate in `certs\` (never share `office-ca.key`). The app is then at `https://<PC address>:8000/`.
+   On **each office PC**, install the office certificate once: copy `certs\office-ca.crt` next to
+   `windows\install_office_certificate.bat` and run it (or download it from *Connect devices*); compare the
+   fingerprint with the one shown on the server PC. Phones: *Connect devices* has the steps. The certificate can
+   vouch only for this PC and private network addresses, never for a real website. If the server PC's IP address
+   changes, run `enable_https.bat` again (nothing to reinstall on the other PCs).
+2. **Set up the vault** (*Office control → Credential vault*, Partner): choose a **recovery passphrase** (a short
+   sentence, 12+ characters), write it on paper and keep it in the office safe. Without it, a PC failure or Windows
+   reinstall loses every saved password.
+3. **Unlock each day** (Partner): with your own sign-in password (Windows protects the vault key for this PC, as in
+   the GST Reco App), or with the recovery passphrase on a new PC. It locks when that Partner signs out, the server
+   restarts, or after 12 hours.
+4. **Logins** per client and portal (income tax, GST, TRACES, MCA, EPFO, ESIC, PT, e-way bill, ICEGATE, DGFT,
+   Udyam — editable under *Portals*): login ID, mobile / email registered on the portal (shown masked), status.
+   Passwords are **write-only** on forms. Staff see only their clients' logins; **Show** or **Copy** needs a reason,
+   shows the password for 30 seconds, and is recorded (who, client, portal, when, why, from which PC). Passwords are
+   shown only over HTTPS (or on the server PC itself).
+5. **Updating:** staff enter a new password when a client changes it (the old one is kept encrypted for 30 days to
+   undo a mistake); **Rejected** flags a login the portal refused, counted in the menu until updated. The Partner can
+   import many at once from the **Excel template** (passwords blank; fill only new or changed ones; review, then
+   confirm) — delete the Excel file afterwards.
+6. **Who viewed** (Partner): every view, copy, change and refusal; choose a staff member to list the passwords they
+   have seen — change those when the person leaves.
+7. **Security:** AES-256-GCM encryption, each password bound to its client and portal; the key exists only wrapped
+   (Windows DPAPI, and the recovery passphrase via scrypt). Passwords never enter the audit trail, exports, emails,
+   WhatsApp or reports. The daily database backup holds them only encrypted — restoring it on another PC needs the
+   recovery passphrase. OTPs still come to the client's phone: the vault saves time but does not replace them.
 
 ## What Phase 4 adds (Revenue)
 

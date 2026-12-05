@@ -207,6 +207,12 @@ def run(today=None, force=False, backup=True, now=None):
         except Exception as exc:
             logger.exception("WhatsApp sending failed")
             summary["whatsapp"] = {"error": str(exc)}
+        try:
+            from apps.vault.keyring import purge_old_previous
+
+            purge_old_previous()  # previous passwords are kept 30 days only
+        except Exception:
+            logger.exception("Vault clean-up failed")
         if backup:
             try:
                 summary["backup"] = str(backup_database(today, cfg) or "")

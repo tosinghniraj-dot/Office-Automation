@@ -34,6 +34,7 @@
     <div class="rs-navhead">Office control</div>
     <a href="{% url 'work:outbox' %}" class="rs-nav {% nav_active 'work:outbox' %}"><i class="bi bi-envelope-paper"></i><span>Outbox</span>{% if nav.held %}<span class="rs-count">{{ nav.held }}</span>{% endif %}</a>
     <a href="{% url 'work:leave' %}" class="rs-nav {% nav_active 'work:leave' %}"><i class="bi bi-calendar-x"></i><span>Staff leave</span></a>
+    <a href="{% url 'vault:home' %}" class="rs-nav {% nav_active 'vault:' %}"><i class="bi bi-shield-lock"></i><span>Credential vault</span>{% if nav.vault_rejected %}<span class="rs-count">{{ nav.vault_rejected }}</span>{% endif %}</a>
     <a href="{% url 'comms:client_mail' %}" class="rs-nav {% nav_active 'comms:client_mail' %}"><i class="bi bi-inbox"></i><span>Client mail</span>{% if nav.client_mail %}<span class="rs-count">{{ nav.client_mail }}</span>{% endif %}</a>
     <a href="{% url 'comms:whatsapp_replies' %}" class="rs-nav {% nav_active 'comms:whatsapp_replies' %}"><i class="bi bi-whatsapp"></i><span>WhatsApp replies</span>{% if nav.wa_replies %}<span class="rs-count">{{ nav.wa_replies }}</span>{% endif %}</a>
     <a href="{% url 'comms:templates' %}" class="rs-nav {% nav_active 'comms:templates' 'comms:template_edit' %}"><i class="bi bi-chat-square-text"></i><span>Message templates</span></a>
@@ -69,8 +70,8 @@
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 4 — Revenue</div>
-        <div class="d">GST invoices drafted from each client's billing basis, receipts with TDS, outstanding ageing and client profitability.</div>
+        <div class="t">Phase 4.5 — Credential vault</div>
+        <div class="d">Clients' portal logins, encrypted; shown over HTTPS to assigned staff for a reason, every view recorded.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>

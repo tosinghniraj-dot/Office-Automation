@@ -6,12 +6,14 @@ Office server — runs the app on the office PC so every PC and phone on the off
     python serve.py --stop     stop a running server
     python serve.py --status   show whether it is running and the addresses to open
     python serve.py --backup   back up the database now
+    python serve.py --https    switch on HTTPS for the office network (makes or renews the certificates)
 
 What it does when started:
   * creates config.env on first run (a random secret key; LAN mode: plain http, any host name)
   * applies database updates (migrate) and prepares static files
   * starts the automation in the background (tasks, due dates, reminders, daily backup — every minute)
-  * serves the app with waitress on all network cards, port from config.env (default 8000)
+  * serves the app on all network cards, port from config.env (default 8000): with waitress over plain http, or —
+    once HTTPS is switched on (OFFICE_HTTPS=1) — with cheroot over TLS, using the office certificate in certs/
 Logs go to logs/server.log. Works on Windows and Linux; nothing here needs administrator rights
 (opening the firewall port does: enable_lan_access.bat).
 """
@@ -29,6 +31,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 CONFIG = BASE / "config.env"
 PIDFILE = BASE / "server.pid"
+CERTS = BASE / "certs"
 LOGDIR = BASE / "logs"
 
 DEFAULT_CONFIG = """# Office Automation — settings of THIS office PC. Keep this file private; never share or commit it.
@@ -54,6 +57,23 @@ def ensure_config():
             os.environ.setdefault(k.strip(), v.strip())
 
 
+def set_config(key, value):
+    """Set KEY=value in config.env (added if missing) and in this process."""
+    lines = CONFIG.read_text(encoding="utf-8").splitlines() if CONFIG.exists() else []
+    done = False
+    for i, line in enumerate(lines):
+        if line.strip().startswith(f"{key}="):
+            lines[i], done = f"{key}={value}", True
+    if not done:
+        lines.append(f"{key}={value}")
+    CONFIG.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.environ[key] = str(value)
+
+
+def https_on():
+    return os.environ.get("OFFICE_HTTPS", "0") == "1" and (CERTS / "server.crt").exists() and (CERTS / "server.key").exists()
+
+
 def setup_logging():
     LOGDIR.mkdir(exist_ok=True)
     handler = logging.handlers.RotatingFileHandler(LOGDIR / "server.log", maxBytes=2_000_000, backupCount=5,
@@ -65,7 +85,21 @@ def setup_logging():
     logging.getLogger("waitress.queue").setLevel(logging.ERROR)
 
 
+def check_packages():
+    missing = []
+    for module, package in (("cryptography", "cryptography"), ("cheroot", "cheroot")):
+        try:
+            __import__(module)
+        except ImportError:
+            missing.append(package)
+    if missing:
+        print("Missing packages: " + ", ".join(missing) + ". Run windows\\install.bat again (it adds them; "
+              "your data and settings stay as they are).")
+        sys.exit(1)
+
+
 def django_setup():
+    check_packages()
     ensure_config()
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     sys.path.insert(0, str(BASE))
@@ -84,7 +118,8 @@ def prepare():
 def addresses(port):
     from apps.core.views import _lan_addresses
 
-    return [f"http://localhost:{port}/"] + [f"http://{ip}:{port}/" for ip in _lan_addresses()]
+    scheme = "https" if https_on() else "http"
+    return [f"{scheme}://localhost:{port}/"] + [f"{scheme}://{ip}:{port}/" for ip in _lan_addresses()]
 
 
 def automation_loop(stop):
@@ -159,17 +194,61 @@ def serve():
     stop = threading.Event()
     if os.environ.get("OFFICE_AUTOMATION", "1") == "1":
         threading.Thread(target=automation_loop, args=(stop,), name="automation", daemon=True).start()
-    from waitress import serve as waitress_serve
-
     urls = addresses(port)
     log.info("Office Automation started on %s", ", ".join(urls))
     print("Office Automation is running. Open:", *urls, sep="\n  ")
     try:
-        waitress_serve(application, host="0.0.0.0", port=port, threads=8, ident="office", clear_untrusted_proxy_headers=True)
+        if https_on():
+            serve_https(application, port)
+        else:
+            from waitress import serve as waitress_serve
+
+            waitress_serve(application, host="0.0.0.0", port=port, threads=8, ident="office",
+                           clear_untrusted_proxy_headers=True)
     finally:
         stop.set()
         PIDFILE.unlink(missing_ok=True)
         log.info("Office Automation stopped")
+    return 0
+
+
+def serve_https(application, port):
+    import ssl
+
+    from cheroot import wsgi
+    from cheroot.ssl.builtin import BuiltinSSLAdapter
+
+    server = wsgi.Server(("0.0.0.0", port), application, numthreads=8, server_name="office")
+    adapter = BuiltinSSLAdapter(str(CERTS / "server.crt"), str(CERTS / "server.key"))
+    adapter.context.minimum_version = ssl.TLSVersion.TLSv1_2
+    server.ssl_adapter = adapter
+    def _terminate(*_):  # --stop sends SIGTERM: leave the serving loop, then close the sockets
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _terminate)
+    try:
+        server.start()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()
+
+
+def enable_https():
+    django_setup()
+    from apps.core import tls
+    from apps.core.models import FirmProfile
+    from apps.core.views import _lan_addresses
+
+    crt, _key, ca = tls.ensure_certificates(CERTS, _lan_addresses(), FirmProfile.get().name)
+    set_config("OFFICE_HTTPS", "1")
+    set_config("DJANGO_SECURE_COOKIES", "1")
+    port = int(os.environ.get("OFFICE_PORT", "8000"))
+    print("HTTPS is on. Restart the server (windows\\restart.bat), then open:", *addresses(port), sep="\n  ")
+    print(f"\nOn every office PC and phone, install the office certificate once: {ca}")
+    print("  (also downloadable from the app: Connect devices -> Office certificate)")
+    print(f"  Its fingerprint (SHA-256), to compare on the other PCs:\n  {tls.fingerprint(ca)}")
+    print(f"This PC's certificate is valid until {tls.expires(crt):%d-%m-%Y}; run this again if the IP address changes.")
     return 0
 
 
@@ -180,9 +259,12 @@ def main():
     g.add_argument("--stop", action="store_true")
     g.add_argument("--status", action="store_true")
     g.add_argument("--backup", action="store_true")
+    g.add_argument("--https", action="store_true")
     a = ap.parse_args()
     if a.stop:
         return stop_server()
+    if a.https:
+        return enable_https()
     if a.setup:
         django_setup()
         prepare()
