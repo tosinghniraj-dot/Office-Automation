@@ -10,9 +10,9 @@ The firm's own web application for running the CA office: clients, compliance du
 | 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
 | **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
 | 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
-| **3.6 – Client mail** | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | **This release** |
+| 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
 | 3.7 – Later | SMS to staff (after DLT) | On hold |
-| 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
+| **4 – Revenue** | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | **This release** |
 | 5 – Integration | MyTask history import, Tally export | |
 
 ## Office decisions built in
@@ -27,6 +27,39 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 4 adds (Revenue)
+
+1. **Billing settings** (*Setup*, Partner only): invoice prefix (e.g. `NSC/` → `NSC/26-27/0001`), GST rate, default
+   SAC, standard hourly rate, payment days, bank details and terms, and a **SAC and standard fee for each service**.
+   The firm's name, address, **GSTIN**, PAN and FRN come from *Firm settings*; with no GSTIN there, invoices carry no
+   GST and are titled "Invoice", not "Tax Invoice". **Please confirm the SACs proposed** (998221 audit, 998222
+   accounting, 998223 payroll, 998231/998232 tax, 998224 other) against your own classification.
+2. **Drafts from the client's billing basis** (*Billing → Invoices*): retainer → the monthly fee; hourly → approved,
+   billable, not-yet-billed time at the client's rate (or the standard rate); retainer + extra → the fee plus approved
+   **extra** time; per assignment → work **completed** in or before the month at the service's standard fee. One
+   client at a time, or **Make drafts** for every active client for a month (clients already billed for that month
+   are skipped). Drafts can be changed freely; add lines, and tick **Reimbursement** for fees paid on the client's
+   behalf as pure agent (no GST — Rule 33, CGST Rules).
+3. **Issue** (Partner only): the invoice takes the next number of its financial year — one series, no gaps, at most
+   16 characters (Rule 46(b)) — and the recipient, GSTIN, place of supply and tax are fixed. An earlier date than the
+   last issued invoice is refused. Place of supply: the client's GSTIN state; for an unregistered client, the state
+   on the client master, else the firm's state (s. 12(2), IGST Act). Same state → CGST + SGST; other state → IGST.
+   An issued invoice is never changed or deleted: it can only be **cancelled** with a reason, and the number stays
+   used (reported as cancelled in Table 13 of GSTR-1). After GSTR-1 is filed, use a credit note in the accounts.
+4. **Print / PDF** with all Rule 46 particulars, amount in words (Indian system), reverse charge "No", bank details
+   and signatory.
+5. **Receipts**: amount received plus **TDS deducted by the client** settles the invoice; allocated to the oldest
+   invoices first, or as typed against each invoice; anything left stays **on account** (an advance) and can be
+   allocated later from *Outstanding*. A cancelled receipt (e.g. a bounced cheque) reopens its invoices.
+6. **Outstanding**: by client, aged 0–30 / 31–60 / 61–90 / 91–180 / over 180 days from the invoice date, with the
+   amount past the due date and money on account; Excel. The client page shows the fees due.
+7. **Profitability** (Partner only): fees billed (taxable value) against the cost of time logged — hours × each
+   person's confidential cost rate — margin and fees per hour, least profitable first. Staff without a cost rate
+   are flagged.
+8. **Invoice register** (Excel, current financial year): all invoices, and B2B, B2CL (inter-state to unregistered
+   above ₹1 lakh), B2CS, HSN/SAC summary and document summary sheets laid out for preparing **GSTR-1**. The app does
+   not file GSTR-1 or generate e-invoices (IRN): e-invoicing applies only above the turnover limit.
 
 ## What Phase 3.6 adds (Client mail)
 

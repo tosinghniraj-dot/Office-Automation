@@ -47,6 +47,9 @@
   $$('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
   // <select data-autosubmit> submits its form when changed (staff pickers)
   $$('select[data-autosubmit]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
+  // data-confirm="question" on a form or a submit button asks before submitting (no inline script under the CSP)
+  $$('form[data-confirm]').forEach((f) => f.addEventListener('submit', (e) => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); }));
+  $$('button[data-confirm]').forEach((b) => b.addEventListener('click', (e) => { if (!window.confirm(b.dataset.confirm)) e.preventDefault(); }));
   $$('.rs-toast').forEach((t) => {
     if (t.dataset.keep === '1') return;
     setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 450); }, 6000);

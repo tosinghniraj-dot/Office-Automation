@@ -122,6 +122,12 @@ class ClientDetail(DetailView):
             tasks=c.tasks.select_related("service", "assigned_to").order_by("-due_date")[:25],
             inout=c.inout.select_related("document_type", "recorded_by")[:15],
         )
+        if self.request.user.can_edit_masters:
+            from apps.billing.services import client_balance
+
+            due, on_account = client_balance(c)
+            ctx.update(fees_due=due, fees_on_account=on_account,
+                       recent_invoices=c.invoices.exclude(status="DRAFT").order_by("-date", "-seq")[:5])
         return ctx
 
 

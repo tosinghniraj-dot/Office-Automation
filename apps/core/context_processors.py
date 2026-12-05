@@ -46,6 +46,9 @@ def shell(request):
                 from apps.comms.models import InboundEmail
 
                 nav["client_mail"] = InboundEmail.objects.filter(status=InboundEmail.Status.NEW).count()
+                from apps.billing.models import Invoice
+
+                nav["drafts"] = Invoice.objects.filter(status=Invoice.Status.DRAFT).count()
             if user.is_partner:
                 nav["unapproved"] = TimeEntry.objects.filter(approved=False).count()
         except Exception:  # pragma: no cover

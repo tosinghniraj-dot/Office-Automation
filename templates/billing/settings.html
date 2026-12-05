@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Billing settings{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Billing</a> / Settings</div>
+    <h1>Billing settings</h1>
+    <div class="sub">Invoice numbering, GST rate, SAC and fees. The firm's name, address, GSTIN, PAN and FRN printed on invoices come from <a href="{% url 'firm_settings' %}">Firm settings</a>{% if not firm.gstin %} — <b>no GSTIN is set there, so invoices carry no GST</b>{% endif %}.</div>
+  </div>
+</div>
+{% with tab='settings' %}{% include "billing/_nav.html" %}{% endwith %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <section class="rs-card rs-card-pad mb-3">
+    <div class="rs-section-title">Numbering</div>
+    <div class="small text-muted mb-2">Next invoice of this year looks like <span class="mono b">{{ example }}</span>. One series per financial year, no gaps; a cancelled invoice keeps its number. Change the prefix only at the start of a financial year.</div>
+    <div class="row g-3 mb-4">{% for name in "invoice_prefix receipt_prefix number_digits"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+    <div class="rs-section-title">Fees and tax</div>
+    <div class="row g-3 mb-4">{% for name in "gst_rate default_sac standard_hourly_rate payment_days signatory"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+    <div class="rs-section-title">Printed on the invoice</div>
+    <div class="row g-3">{% for name in "bank_details terms"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+  </section>
+  <section class="rs-card overflow-hidden mb-3">
+    <div class="rs-card-pad pb-2"><h2 class="rs-card-title mb-0">SAC and standard fee by service</h2>
+      <div class="small text-muted">Blank SAC = the proposal shown. Please confirm each SAC with your own classification. The fee is proposed for per-assignment clients when the work is completed.</div></div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <thead><tr><th class="ps-4">Service</th><th>Area</th><th style="width: 150px">SAC</th><th style="width: 180px">Fee (₹)</th></tr></thead>
+      <tbody>{% for s, f, proposal in rate_forms %}<tr><td class="ps-4">{{ s.name }}</td><td class="small">{{ s.get_category_display }}</td>
+        <td>{{ f.sac }}<div class="small text-muted">proposed {{ proposal }}</div>{% for e in f.sac.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+        <td>{{ f.fee }}{% for e in f.fee.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save billing settings</button>
+</form>
+{% endblock %}

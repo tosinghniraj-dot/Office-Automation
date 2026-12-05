@@ -1,0 +1,66 @@
+{% load office static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{% if inv.number %}{{ inv.number }}{% else %}Draft invoice{% endif %} · {{ inv.recipient_name }}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; color: #111; margin: 0 auto; max-width: 800px; padding: 16px; }
+  h1 { font-size: 20px; margin: 0; } .muted { color: #555; } .mono { font-family: Consolas, monospace; }
+  .head { display: flex; justify-content: space-between; border-bottom: 2px solid #111; padding-bottom: 8px; }
+  .title { text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 2px; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid #999; }
+  .grid > div { padding: 8px; } .grid > div + div { border-left: 1px solid #999; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #999; padding: 5px 6px; vertical-align: top; } th { background: #f1f1f1; text-align: left; }
+  .r { text-align: right; } .b { font-weight: 700; }
+  .draft { color: #b00; border: 2px solid #b00; display: inline-block; padding: 2px 10px; font-weight: 700; }
+  .cancelled { color: #b00; font-size: 22px; font-weight: 700; text-align: center; border: 3px solid #b00; padding: 4px; margin: 6px 0; }
+  .foot { display: flex; justify-content: space-between; margin-top: 14px; gap: 16px; }
+  .sign { text-align: right; min-width: 240px; } .sign .space { height: 54px; }
+  .noprint { margin-bottom: 12px; } @media print { .noprint { display: none; } }
+</style></head>
+<body>
+<div class="noprint"><button data-print>Print / Save as PDF</button></div>
+<div class="head">
+  <div><h1>{{ firm.name }}</h1><div>{{ firm.description }}</div>
+    <div class="muted">{{ firm.address|linebreaksbr }}</div>
+    <div class="muted">{% if firm.phone %}Tel: {{ firm.phone }}{% endif %}{% if firm.email %} · {{ firm.email }}{% endif %}</div></div>
+  <div class="r">{% if firm.gstin %}<div>GSTIN: <span class="mono b">{{ firm.gstin }}</span></div>{% endif %}
+    {% if firm.pan %}<div>PAN: <span class="mono">{{ firm.pan }}</span></div>{% endif %}
+    {% if firm.frn %}<div>FRN: {{ firm.frn }}</div>{% endif %}
+    {% if inv.supplier_state %}<div>State: {{ inv.get_supplier_state_display }}</div>{% endif %}</div>
+</div>
+<div class="title">{% if inv.tax_type == 'NONE' %}INVOICE{% else %}TAX INVOICE{% endif %}{% if inv.status == 'DRAFT' %} <span class="draft">DRAFT — NOT ISSUED</span>{% endif %}</div>
+{% if inv.status == 'CANCELLED' %}<div class="cancelled">CANCELLED — {{ inv.cancel_reason }}</div>{% endif %}
+<div class="grid">
+  <div><div class="muted">Bill to</div><div class="b">{{ inv.recipient_name }}</div><div>{{ inv.recipient_address|linebreaksbr }}</div>
+    <div>GSTIN: <span class="mono">{{ inv.recipient_gstin|default:"Unregistered" }}</span></div>
+    {% if inv.recipient_state %}<div>State: {{ inv.recipient_state }}-{{ inv.recipient_state_name }}</div>{% endif %}</div>
+  <div><div>Invoice no.: <span class="mono b">{{ inv.number|default:"(given on issue)" }}</span></div>
+    <div>Invoice date: <b>{{ inv.date|date:"d-m-Y" }}</b></div>
+    {% if inv.due_date %}<div>Due date: {{ inv.due_date|date:"d-m-Y" }}</div>{% endif %}
+    {% if inv.billing_month %}<div>Fees for: {{ inv.billing_month }}</div>{% endif %}
+    <div>Place of supply: {{ inv.place_of_supply }}-{{ inv.place_of_supply_name }}</div>
+    {% if inv.tax_type != 'NONE' %}<div>Tax payable on reverse charge: No</div>{% endif %}</div>
+</div>
+<table>
+  <thead><tr><th style="width: 32px">#</th><th>Description of service</th><th>SAC</th><th class="r">Qty</th><th class="r">Rate (₹)</th><th class="r">Amount (₹)</th></tr></thead>
+  <tbody>
+  {% for l in lines %}{% if not l.is_reimbursement %}<tr><td>{{ forloop.counter }}</td><td>{{ l.description }}</td><td class="mono">{{ l.sac }}</td><td class="r">{{ l.quantity }}</td><td class="r">{{ l.rate|inr:2 }}</td><td class="r">{{ l.amount|inr:2 }}</td></tr>{% endif %}{% endfor %}
+  <tr><td colspan="5" class="r b">Taxable value</td><td class="r b">{{ inv.taxable_value|inr:2 }}</td></tr>
+  {% for label, rate, amount in tax_lines %}<tr><td colspan="5" class="r">{{ label }} @ {{ rate|floatformat:"-2" }}%</td><td class="r">{{ amount|inr:2 }}</td></tr>{% endfor %}
+  {% if inv.reimbursements %}
+  <tr><td colspan="6" class="muted">Reimbursement of expenses incurred as pure agent of the recipient (not part of the value of supply — Rule 33, CGST Rules):</td></tr>
+  {% for l in lines %}{% if l.is_reimbursement %}<tr><td></td><td colspan="4">{{ l.description }}</td><td class="r">{{ l.amount|inr:2 }}</td></tr>{% endif %}{% endfor %}{% endif %}
+  {% if inv.round_off %}<tr><td colspan="5" class="r">Round off</td><td class="r">{{ inv.round_off|inr:2 }}</td></tr>{% endif %}
+  <tr><td colspan="5" class="r b">Total invoice value</td><td class="r b">₹{{ inv.total|inr:2 }}</td></tr>
+  <tr><td colspan="6"><b>Amount in words:</b> {{ words }}</td></tr>
+  </tbody>
+</table>
+{% if inv.notes %}<p>{{ inv.notes|linebreaksbr }}</p>{% endif %}
+<div class="foot">
+  <div>{% if cfg.bank_details %}<div class="b">Bank details</div><div>{{ cfg.bank_details|linebreaksbr }}</div>{% endif %}
+    {% if cfg.terms %}<div class="muted" style="margin-top: 8px">{{ cfg.terms|linebreaksbr }}</div>{% endif %}</div>
+  <div class="sign"><div>For <b>{{ firm.name }}</b></div><div>{{ firm.description }}</div><div class="space"></div><div>{{ cfg.signatory }}</div><div class="muted">Authorised signatory</div></div>
+</div>
+<script src="{% static 'app.js' %}"></script>
+</body></html>

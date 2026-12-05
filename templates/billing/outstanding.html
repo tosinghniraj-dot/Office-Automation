@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Outstanding fees{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Billing</a> / Outstanding</div>
+    <h1>Outstanding fees</h1>
+    <div class="sub">As on {{ today|date:"d-m-Y" }}. {{ age_help }}</div>
+  </div>
+  <a class="btn btn-light" href="?format=xlsx"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a>
+</div>
+{% with tab='outstanding' %}{% include "billing/_nav.html" %}{% endwith %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="rs-card rs-card-pad"><div class="eyebrow">Total due</div><div class="fs-4 fw-semibold">₹{{ totals.total|inr }}</div></div></div>
+  <div class="col-md-4"><div class="rs-card rs-card-pad"><div class="eyebrow">Past due date</div><div class="fs-4 fw-semibold" style="color: var(--rs-red-dark)">₹{{ totals.overdue|inr }}</div></div></div>
+  <div class="col-md-4"><div class="rs-card rs-card-pad"><div class="eyebrow">On account (advances)</div><div class="fs-4 fw-semibold">₹{{ totals.on_account|inr }}</div></div></div>
+</div>
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Client</th>{% for b in buckets %}<th class="text-end">{{ b }}</th>{% endfor %}<th class="text-end">Total</th><th class="text-end">Past due</th><th class="text-end">On account</th><th class="text-end pe-4">Net due</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td class="ps-4"><a href="{{ r.client.get_absolute_url }}">{{ r.client.name }}</a>
+          <div class="small">{% for i in r.invoices %}<a class="mono" href="{{ i.get_absolute_url }}">{{ i.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+          {% if r.on_account and r.total %}<form method="post" action="{% url 'billing:apply_on_account' r.client.pk %}">{% csrf_token %}<button class="btn btn-link btn-sm p-0">Allocate money on account</button></form>{% endif %}</td>
+        {% for v in r.bucket_list %}<td class="text-end">{% if v %}{{ v|inr }}{% else %}<span class="text-muted">–</span>{% endif %}</td>{% endfor %}
+        <td class="text-end fw-semibold">{{ r.total|inr }}</td><td class="text-end">{{ r.overdue|inr }}</td><td class="text-end">{{ r.on_account|inr }}</td><td class="text-end pe-4 fw-semibold">{{ r.net|inr }}</td></tr>
+    {% empty %}<tr><td colspan="{{ buckets|length|add:5 }}"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing outstanding</div></div></td></tr>{% endfor %}
+    </tbody>
+    {% if rows %}<tfoot><tr class="fw-semibold"><td class="ps-4">Total</td>{% for v in totals.bucket_list %}<td class="text-end">{{ v|inr }}</td>{% endfor %}<td class="text-end">{{ totals.total|inr }}</td><td class="text-end">{{ totals.overdue|inr }}</td><td class="text-end">{{ totals.on_account|inr }}</td><td class="text-end pe-4">{{ totals.net|inr }}</td></tr></tfoot>{% endif %}
+  </table></div>
+</section>
+{% endblock %}

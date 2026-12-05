@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Invoice {{ inv.number }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Invoices</a> / {{ inv.number }}</div>
+    <h1>Invoice {{ inv.number }} <span class="rs-chip chip-{{ inv.tone }} align-middle">{{ inv.get_status_display }}</span></h1>
+    <div class="sub">{{ inv.client.name }} · dated {{ inv.date|date:"d-m-Y" }} · due {{ inv.due_date|date:"d-m-Y" }} · issued by {{ inv.issued_by }} on {{ inv.issued_at|date:"d-m-Y H:i" }}</div>
+  </div>
+  <div class="d-flex gap-2"><a class="btn btn-primary" href="{% url 'billing:invoice_print' inv.pk %}" target="_blank"><i class="bi bi-printer me-1"></i>Print / PDF</a>
+    {% if inv.status == 'ISSUED' and inv.balance > 0 %}<a class="btn btn-light" href="{% url 'billing:receipt_new' %}?client={{ inv.client_id }}"><i class="bi bi-cash-coin me-1"></i>Record receipt</a>{% endif %}</div>
+</div>
+{% if inv.status == 'CANCELLED' %}<div class="alert alert-secondary small py-2">Cancelled on {{ inv.cancelled_at|date:"d-m-Y" }}: {{ inv.cancel_reason }}. The number stays used. If the supply is to be billed again, make a new invoice.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <section class="rs-card overflow-hidden">
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th class="ps-4">Description</th><th>SAC</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end pe-4">Amount</th></tr></thead>
+        <tbody>{% for l in inv.lines.all %}<tr><td class="ps-4">{{ l.description }}{% if l.is_reimbursement %} <span class="rs-chip chip-grey">reimbursement</span>{% endif %}</td><td class="mono">{{ l.sac }}</td><td class="text-end">{{ l.quantity }}</td><td class="text-end">{{ l.rate|inr:2 }}</td><td class="text-end pe-4">{{ l.amount|inr:2 }}</td></tr>{% endfor %}</tbody>
+        <tfoot>
+          <tr><td colspan="4" class="ps-4 text-end">Taxable value</td><td class="text-end pe-4">{{ inv.taxable_value|inr:2 }}</td></tr>
+          {% if inv.igst %}<tr><td colspan="4" class="ps-4 text-end">IGST</td><td class="text-end pe-4">{{ inv.igst|inr:2 }}</td></tr>{% endif %}
+          {% if inv.cgst %}<tr><td colspan="4" class="ps-4 text-end">CGST / SGST</td><td class="text-end pe-4">{{ inv.cgst|inr:2 }} / {{ inv.sgst|inr:2 }}</td></tr>{% endif %}
+          {% if inv.reimbursements %}<tr><td colspan="4" class="ps-4 text-end">Reimbursements</td><td class="text-end pe-4">{{ inv.reimbursements|inr:2 }}</td></tr>{% endif %}
+          {% if inv.round_off %}<tr><td colspan="4" class="ps-4 text-end">Round off</td><td class="text-end pe-4">{{ inv.round_off|inr:2 }}</td></tr>{% endif %}
+          <tr><td colspan="4" class="ps-4 text-end fw-semibold">Total</td><td class="text-end pe-4 fw-semibold">₹{{ inv.total|inr:2 }}</td></tr>
+          <tr><td colspan="5" class="ps-4 small text-muted">{{ words }}</td></tr>
+        </tfoot></table></div>
+    </section>
+  </div>
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Payment</h2>
+      {% for a in allocations %}<div class="small d-flex justify-content-between"><span>{{ a.receipt.number }} · {{ a.receipt.date|date:"d-m-Y" }}{% if a.receipt.cancelled %} <span class="text-danger">(cancelled)</span>{% endif %}</span><span>₹{{ a.amount|inr:2 }}</span></div>{% empty %}<div class="small text-muted">Nothing received yet.</div>{% endfor %}
+      {% if inv.status == 'ISSUED' %}<div class="border-top mt-2 pt-2 d-flex justify-content-between fw-semibold"><span>Balance</span><span>₹{{ inv.balance|inr:2 }}</span></div>{% endif %}
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">GST particulars</h2>
+      <div>Recipient: <b>{{ inv.recipient_name }}</b></div>
+      <div>GSTIN: <span class="mono">{{ inv.recipient_gstin|default:"Unregistered" }}</span></div>
+      <div>Place of supply: {{ inv.place_of_supply }}-{{ inv.place_of_supply_name }}</div>
+      <div>{{ inv.get_tax_type_display }} · Reverse charge: No</div>
+    </section>
+    {% if inv.status == 'ISSUED' and user.is_partner %}
+    <form method="post" action="{% url 'billing:invoice_cancel' inv.pk %}" class="rs-card rs-card-pad" data-confirm="Cancel invoice {{ inv.number }}?">{% csrf_token %}
+      <h2 class="rs-card-title">Cancel invoice</h2>
+      <div class="small text-muted mb-2">Only before it is reported in GSTR-1 for the month; after that, issue a credit note through your accounts.</div>
+      {{ cancel_form.reason }}<button class="btn btn-sm btn-outline-danger mt-2">Cancel invoice</button></form>{% endif %}
+  </div>
+</div>
+{% endblock %}

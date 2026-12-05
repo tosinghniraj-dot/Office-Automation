@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Billing</div>
+    <h1>Invoices</h1>
+    <div class="sub">Drafts are proposed from each client's billing basis — retainer fee, approved unbilled time, or completed assignments. A Partner issues them: the invoice then takes the next number of the financial year and can no longer be changed, only cancelled (the number stays used).</div>
+  </div>
+</div>
+{% with tab='invoices' %}{% include "billing/_nav.html" %}{% endwith %}
+{% if not firm_registered %}<div class="alert alert-secondary small py-2">The firm has no GSTIN in <a href="{% url 'firm_settings' %}">Firm settings</a>, so invoices are made without GST (titled "Invoice", not "Tax Invoice").</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><form method="post" action="{% url 'billing:invoice_new' %}" class="rs-card rs-card-pad h-100">{% csrf_token %}
+    <h2 class="rs-card-title">New invoice</h2>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-6"><label class="form-label small mb-0" for="{{ new_form.client.id_for_label }}">Client</label>{{ new_form.client }}</div>
+      <div class="col-md-3"><label class="form-label small mb-0" for="{{ new_form.month.id_for_label }}">Month</label>{{ new_form.month }}</div>
+      <div class="col-md-3"><button class="btn btn-primary w-100">Make draft</button></div>
+      <div class="col-12"><div class="form-check small">{{ new_form.blank }} <label class="form-check-label" for="{{ new_form.blank.id_for_label }}">{{ new_form.blank.label }}</label></div></div>
+    </div></form></div>
+  <div class="col-lg-6"><form method="post" action="{% url 'billing:drafts_bulk' %}" class="rs-card rs-card-pad h-100">{% csrf_token %}
+    <h2 class="rs-card-title">Monthly drafts for all clients</h2>
+    <div class="small text-muted mb-2">One draft per active client with something to bill for the month and no invoice for it yet.</div>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-6"><label class="form-label small mb-0" for="{{ bulk_form.month.id_for_label }}">Month</label>{{ bulk_form.month }}</div>
+      <div class="col-md-6"><button class="btn btn-light w-100"><i class="bi bi-magic me-1"></i>Make drafts</button></div>
+    </div></form></div>
+</div>
+
+{% if unbilled_rows %}
+<section class="rs-card rs-card-pad mb-3">
+  <h2 class="rs-card-title">Approved time not yet billed</h2>
+  <div class="d-flex flex-wrap gap-2">{% for c, m in unbilled_rows %}<span class="rs-chip chip-grey"><a href="{{ c.get_absolute_url }}">{{ c.name }}</a> · {{ m|hm }} · {{ c.get_billing_basis_display }}</span>{% endfor %}</div>
+</section>{% endif %}
+
+<form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  <a class="rs-chip {% if not status %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?">All</a>
+  {% for value, label in statuses %}<a class="rs-chip {% if status == value %}chip-blue{% else %}chip-grey{% endif %} text-decoration-none" href="?status={{ value }}">{{ label }}{% if value == 'DRAFT' and drafts %} · {{ drafts }}{% endif %}</a>{% endfor %}
+  <input type="hidden" name="status" value="{{ status }}">
+  <input class="form-control form-control-sm" style="max-width: 240px" name="q" value="{{ q }}" placeholder="Client or invoice no.">
+  <a class="btn btn-sm btn-light ms-auto" href="{% url 'billing:register' %}"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Invoice register (this FY, Excel)</a>
+</form>
+
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Invoice</th><th>Date</th><th>Client</th><th>For</th><th class="text-end">Taxable</th><th class="text-end">GST</th><th class="text-end">Total</th><th class="text-end">Balance</th><th class="pe-4">Status</th></tr></thead>
+    <tbody>{% for i in page %}
+      <tr><td class="ps-4"><a href="{{ i.get_absolute_url }}" class="mono">{{ i.number|default:"Draft" }}</a></td>
+        <td>{{ i.date|date:"d-m-Y" }}</td><td>{{ i.client.name }}</td><td>{{ i.billing_month }}</td>
+        <td class="text-end">{{ i.taxable_value|inr:2 }}</td><td class="text-end">{{ i.tax_total|inr:2 }}</td>
+        <td class="text-end fw-semibold">{{ i.total|inr:2 }}</td><td class="text-end">{% if i.status == 'ISSUED' %}{{ i.balance|inr:2 }}{% endif %}</td>
+        <td class="pe-4"><span class="rs-chip chip-{{ i.tone }}">{{ i.get_status_display }}{% if i.status == 'ISSUED' and i.balance <= 0 %} · paid{% endif %}</span></td></tr>
+    {% empty %}<tr><td colspan="9"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No invoices yet</div><div>Make a draft above.</div></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}
