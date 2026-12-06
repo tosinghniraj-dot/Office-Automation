@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Tally ledger names{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Billing</a> / <a href="{% url 'billing:tally' %}">Tally export</a> / Ledger names</div>
+    <h1>Tally ledger names</h1>
+    <div class="sub">Type each name exactly as it appears in the firm's Tally company (spelling, spaces and capitals). Tally refuses a voucher whose ledger does not exist.</div>
+  </div>
+</div>
+{% include "billing/_nav.html" %}
+<form method="post" novalidate>{% csrf_token %}
+  <section class="rs-card rs-card-pad mb-3">
+    <div class="row g-3">{% for field in form %}{% include "includes/_field.html" %}{% endfor %}</div>
+  </section>
+  <button class="btn btn-primary">Save</button>
+</form>
+{% endblock %}

@@ -158,7 +158,8 @@ class ReportPageTests(EngineBase):
         r = self.client.post(reverse("comms:settings"), {
             "enabled": "on", "test_mode": "on", "test_address": "test@example.com", "provider": "GMAIL",
             "smtp_port": 587, "username": "office@example.com", "from_name": "Niraj Singh & Co.",
-            "send_from_hour": 9, "send_until_hour": 19, "daily_limit": 300, "daily_report_hour": 19})
+            "send_from_hour": 9, "send_until_hour": 19, "daily_limit": 300, "daily_report_hour": 19,
+            "imap_folder": "INBOX", "read_every_minutes": 5, "attachment_limit_mb": 25})
         self.assertEqual(r.status_code, 302)
         cfg = MailSettings.get()
         self.assertTrue(cfg.enabled and cfg.test_mode)

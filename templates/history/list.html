@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Work history{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <h1>Work history</h1>
+    <div class="sub">Work done before this app — imported from MyTask or earlier registers. An archive only: it never creates tasks or reminders. {{ total|inr }} records{% if unmatched %} · <a href="?unmatched=1">{{ unmatched|inr }} without a client</a>{% endif %}.</div>
+  </div>
+  <a class="btn btn-light" href="{% url 'history:export' %}?{{ query }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+</div>
+{% with tab='list' %}{% include "history/_nav.html" %}{% endwith %}
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-4"><input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="Client, File No., work, period, ARN"></div>
+  <div class="col-md-2"><input class="form-control form-control-sm" name="year" value="{{ f.year }}" placeholder="FY from, e.g. 2024" inputmode="numeric"></div>
+  <div class="col-md-2"><input class="form-control form-control-sm" name="staff" value="{{ f.staff }}" placeholder="Done by"></div>
+  {% if f.client %}<input type="hidden" name="client" value="{{ f.client }}">{% endif %}
+  {% if f.batch %}<input type="hidden" name="batch" value="{{ f.batch }}">{% endif %}
+  {% if f.unmatched %}<input type="hidden" name="unmatched" value="1">{% endif %}
+  <div class="col-md-2"><button class="btn btn-sm btn-primary">Search</button> <a class="btn btn-sm btn-light" href="{% url 'history:list' %}">Clear</a></div>
+</form>
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Client</th><th>Work · period</th><th>Due</th><th>Completed</th><th>Done by</th><th>ARN / ack.</th><th class="pe-4">Status</th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr><td class="ps-4">{% if r.client %}<a href="{% url 'clients:detail' r.client.pk %}?tab=work">{{ r.client.name }}</a>{% else %}{{ r.client_name }} <span class="rs-chip chip-amber" title="No client with this File No. or name">not matched</span>{% endif %}<div class="small text-muted mono">{{ r.file_no }}</div></td>
+        <td>{{ r.work }}<div class="small text-muted">{{ r.period }}{% if r.service %} · {{ r.service.name }}{% endif %}</div>{% if r.remarks %}<div class="small text-muted">{{ r.remarks|truncatechars:80 }}</div>{% endif %}</td>
+        <td class="small text-nowrap">{{ r.due_date|date:"d-m-Y"|default:"—" }}</td>
+        <td class="small text-nowrap">{{ r.completed_on|date:"d-m-Y"|default:"—" }}{% if r.on_time is False %} <span class="rs-chip chip-red">late</span>{% endif %}</td>
+        <td class="small">{% if r.staff %}{{ r.staff }}{% else %}{{ r.staff_name|default:"—" }}{% endif %}</td>
+        <td class="small mono">{{ r.arn|default:"—" }}</td>
+        <td class="pe-4 small">{{ r.status|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="7"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No work history</div>{% if user.is_partner %}<div><a href="{% url 'history:import' %}">Import the MyTask export</a></div>{% endif %}</div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}

@@ -72,6 +72,10 @@
             <dt>Reminders</dt><dd>{% if client.reminders_enabled %}Sent automatically{% else %}<span class="rs-chip chip-amber">Switched off</span>{% endif %}</dd>
             <dt>WhatsApp</dt><dd>{% if client.whatsapp_opt_in %}<span class="rs-chip chip-green">Agreed</span> <span class="small text-muted">{{ client.whatsapp_opt_in_source }}{% if client.whatsapp_opt_in_at %} · recorded {{ client.whatsapp_opt_in_at|date:"d-m-Y" }}{% endif %}</span>{% else %}<span class="rs-chip chip-grey">Not agreed</span>{% if client.whatsapp_opt_in_source %} <span class="small text-muted">{{ client.whatsapp_opt_in_source }}</span>{% endif %} <span class="small text-muted">— WhatsApp is click-to-send only</span>{% endif %}</dd>
             <dt>Billing</dt><dd>{{ client.get_billing_basis_display }}{% if client.monthly_fee %} · ₹ {{ client.monthly_fee|inr }} / month{% endif %}{% if client.hourly_rate %} · ₹ {{ client.hourly_rate|inr }} / hour{% endif %}</dd>
+            <dt>Portal logins</dt><dd><a href="{% url 'vault:home' %}?client={{ client.pk }}">{{ portal_logins }} saved in the vault</a> · <a href="{% url 'vault:add' %}?client={{ client.pk }}">add</a></dd>
+            {% if fees_due is not None %}<dt>Fees due</dt><dd>₹ {{ fees_due|inr:2 }}{% if fees_on_account %} · ₹ {{ fees_on_account|inr:2 }} on account{% endif %}
+              {% for i in recent_invoices %}<div class="small"><a class="mono" href="{{ i.get_absolute_url }}">{{ i.number }}</a> {{ i.date|date:"d-m-Y" }} · ₹{{ i.total|inr:2 }} · {{ i.get_status_display }}</div>{% endfor %}
+              <div class="small"><a href="{% url 'billing:receipt_new' %}?client={{ client.pk }}">Record receipt</a></div></dd>{% endif %}
             {% for label, value in custom_values %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
             <dt>Tax audit</dt><dd>{% if client.tax_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
             <dt>Statutory audit</dt><dd>{% if client.statutory_audit_applicable %}Applicable{% else %}Not applicable{% endif %}</dd>
@@ -218,7 +222,7 @@
   <div class="tab-pane fade {% if tab == 'work' %}show active{% endif %}" id="t-work" role="tabpanel">
     <div class="row g-3">
       <div class="col-xl-7">
-        <section class="rs-card overflow-hidden h-100">
+        <section class="rs-card overflow-hidden">
           <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Tasks</h2>
             <a class="ms-auto small" href="{% url 'work:tasks' %}?client={{ client.pk }}&stage=all">All tasks of this client</a></div>
           {% if tasks %}
@@ -237,6 +241,20 @@
           </table></div>
           {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No tasks yet</div><div>Tasks are created automatically about 45 days before each due date.</div></div>{% endif %}
         </section>
+        {% if history_count %}
+        <section class="rs-card overflow-hidden mt-3">
+          <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Earlier work (MyTask)</h2><span class="rs-chip chip-grey">{{ history_count }}</span>
+            {% if user.can_edit_masters %}<a class="ms-auto small" href="{% url 'history:list' %}?client={{ client.pk }}">All {{ history_count }} records</a>{% endif %}</div>
+          <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th class="ps-4">Completed</th><th>Work · period</th><th class="pe-4">Done by · ARN</th></tr></thead>
+            <tbody>{% for r in history %}
+              <tr><td class="ps-4 small text-nowrap">{{ r.completed_on|date:"d-m-Y"|default:"—" }}{% if r.on_time is False %} <span class="rs-chip chip-red">late</span>{% endif %}</td>
+                <td>{{ r.work }}<div class="small text-muted">{{ r.period }}{% if r.due_date %} · due {{ r.due_date|date:"d-m-Y" }}{% endif %}{% if r.status %} · {{ r.status }}{% endif %}</div></td>
+                <td class="pe-4 small">{% if r.staff %}{{ r.staff }}{% else %}{{ r.staff_name|default:"—" }}{% endif %}{% if r.arn %}<div class="mono text-muted">{{ r.arn }}</div>{% endif %}</td></tr>
+            {% endfor %}</tbody>
+          </table></div>
+        </section>
+        {% endif %}
       </div>
       <div class="col-xl-5">
         <section class="rs-card overflow-hidden h-100">

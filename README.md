@@ -9,10 +9,12 @@ The firm's own web application for running the CA office: clients, compliance du
 | 1.5 – Foundations** | Staff skills & levels, staff leave, client billing basis & fees, office-defined client fields, document types, hash-chained audit trail, login lock-out, Content-Security-Policy, office-PC server for the LAN | Done |
 | 2 – Work engine | Automatic tasks for every period, In-Out register as the trigger, smart allocation with reasons, Partner override, stage flow with review and ARN, standard + extra time, time approval lock, reminder / overdue / escalation queue, daily backup | Done |
 | **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
-| **3.5 – WhatsApp Business** | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | **This release** |
-| 3.6 – Later in 3 | Reading client replies from the mailbox (IMAP), SMS to staff (after DLT) | Next |
-| 4 – Revenue | GST invoices (Rule 46 numbering), receipts, outstanding ageing, client profitability | |
-| 5 – Integration | MyTask history import, Tally export | |
+| 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
+| 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
+| 3.7 – Later | SMS to staff (after DLT) | On hold |
+| 4 – Revenue | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | Done |
+| 4.5 – Credential vault | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | Done |
+| **5 – Integration** | Work history imported from MyTask (any Excel / CSV layout, columns recognised and correctable, undo per batch) on each client's page; invoices and receipts exported to Tally as Sales / Receipt vouchers, bill-wise, with client ledger masters | **This release** |
 
 ## Office decisions built in
 
@@ -26,6 +28,109 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 5 adds (MyTask history and Tally export)
+
+**Work history from MyTask** (*Reports → Work history*; import by the Partner)
+- Export the completed tasks from MyTask to Excel or CSV. The heading row is found automatically (title rows above it are fine) and each column is matched by its usual names — Client Code / File No., Client Name, PAN, Task, Period, Due Date, Completed On, Assigned To, ARN, Hours, Remarks. The proposed mapping is shown with the first values and can be corrected before anything is saved.
+- Clients are found by File No., then PAN, then exact name; services and staff by name. Dates are read day-first (05/04/2025, 05-04-25, 5-Apr-2025, Excel dates). Rows with a bad date are listed and left out; rows whose client is not found are kept and can be matched later (*Imports → Match clients again*).
+- Importing the same export twice adds nothing (same client, work, period, dates and ARN = the same record). Each file is a batch the Partner can remove.
+- History is an archive only — it never creates tasks, reminders or allocation. It appears on the client page (*Work & In-Out*, visible to staff), is searchable by client, year, staff and ARN, and exports to Excel.
+
+**Tally export** (*Billing → Tally export*; ledger names by the Partner)
+- An XML file for TallyPrime / Tally.ERP 9: *Gateway of Tally → Import → Transactions* (ledgers: *Import → Masters*).
+- Sales voucher per issued invoice: Dr client (bill-wise New Ref = invoice no.), Cr Professional Fees, Cr Output CGST + SGST or IGST, Cr reimbursement ledger (pure agent, Rule 33), round off. Receipt voucher per receipt: Dr Bank or Cash, Dr TDS Receivable, Cr client with Agst Ref per invoice and On Account for the rest.
+- Each voucher goes once; the next export picks up only what is new. An invoice or receipt cancelled after it went to Tally is listed for cancelling in Tally by hand. Every voucher is checked to balance before the file is given out.
+- Client ledgers (under Sundry Debtors, bill-wise on, GSTIN, state, PAN, address) and the firm's own ledgers can be exported as masters.
+- Ledger and voucher-type names are set in *Tally export → Ledger names* and must match the Tally company exactly. **Take a backup of the Tally company and try the first file on a copy.**
+
+## What Phase 4.5 adds (Credential vault and HTTPS)
+
+**Office decisions:** passwords are seen by the staff assigned to the client (the Partner sees all), for a reason,
+every view recorded; HTTPS on the office network; **no banking, UPI, card or demat logins**; one vault for the office
+(the GST Reco App keeps its own until this one is fully in use). Put a client consent clause in the engagement letter.
+
+1. **Upgrading from 4.0:** run `windows\install.bat` once more first — it adds two packages (`cryptography`,
+   `cheroot`); answer N to the Partner question. Data and settings are kept.
+   **Switch HTTPS on** (server PC): run `windows\enable_https.bat`, then `restart.bat`. It makes the office's
+   own certificate in `certs\` (never share `office-ca.key`). The app is then at `https://<PC address>:8000/`.
+   On **each office PC**, install the office certificate once: copy `certs\office-ca.crt` next to
+   `windows\install_office_certificate.bat` and run it (or download it from *Connect devices*); compare the
+   fingerprint with the one shown on the server PC. Phones: *Connect devices* has the steps. The certificate can
+   vouch only for this PC and private network addresses, never for a real website. If the server PC's IP address
+   changes, run `enable_https.bat` again (nothing to reinstall on the other PCs).
+2. **Set up the vault** (*Office control → Credential vault*, Partner): choose a **recovery passphrase** (a short
+   sentence, 12+ characters), write it on paper and keep it in the office safe. Without it, a PC failure or Windows
+   reinstall loses every saved password.
+3. **Unlock each day** (Partner): with your own sign-in password (Windows protects the vault key for this PC, as in
+   the GST Reco App), or with the recovery passphrase on a new PC. It locks when that Partner signs out, the server
+   restarts, or after 12 hours.
+4. **Logins** per client and portal (income tax, GST, TRACES, MCA, EPFO, ESIC, PT, e-way bill, ICEGATE, DGFT,
+   Udyam — editable under *Portals*): login ID, mobile / email registered on the portal (shown masked), status.
+   Passwords are **write-only** on forms. Staff see only their clients' logins; **Show** or **Copy** needs a reason,
+   shows the password for 30 seconds, and is recorded (who, client, portal, when, why, from which PC). Passwords are
+   shown only over HTTPS (or on the server PC itself).
+5. **Updating:** staff enter a new password when a client changes it (the old one is kept encrypted for 30 days to
+   undo a mistake); **Rejected** flags a login the portal refused, counted in the menu until updated. The Partner can
+   import many at once from the **Excel template** (passwords blank; fill only new or changed ones; review, then
+   confirm) — delete the Excel file afterwards.
+6. **Who viewed** (Partner): every view, copy, change and refusal; choose a staff member to list the passwords they
+   have seen — change those when the person leaves.
+7. **Security:** AES-256-GCM encryption, each password bound to its client and portal; the key exists only wrapped
+   (Windows DPAPI, and the recovery passphrase via scrypt). Passwords never enter the audit trail, exports, emails,
+   WhatsApp or reports. The daily database backup holds them only encrypted — restoring it on another PC needs the
+   recovery passphrase. OTPs still come to the client's phone: the vault saves time but does not replace them.
+
+## What Phase 4 adds (Revenue)
+
+1. **Billing settings** (*Setup*, Partner only): invoice prefix (e.g. `NSC/` → `NSC/26-27/0001`), GST rate, default
+   SAC, standard hourly rate, payment days, bank details and terms, and a **SAC and standard fee for each service**.
+   The firm's name, address, **GSTIN**, PAN and FRN come from *Firm settings*; with no GSTIN there, invoices carry no
+   GST and are titled "Invoice", not "Tax Invoice". **Please confirm the SACs proposed** (998221 audit, 998222
+   accounting, 998223 payroll, 998231/998232 tax, 998224 other) against your own classification.
+2. **Drafts from the client's billing basis** (*Billing → Invoices*): retainer → the monthly fee; hourly → approved,
+   billable, not-yet-billed time at the client's rate (or the standard rate); retainer + extra → the fee plus approved
+   **extra** time; per assignment → work **completed** in or before the month at the service's standard fee. One
+   client at a time, or **Make drafts** for every active client for a month (clients already billed for that month
+   are skipped). Drafts can be changed freely; add lines, and tick **Reimbursement** for fees paid on the client's
+   behalf as pure agent (no GST — Rule 33, CGST Rules).
+3. **Issue** (Partner only): the invoice takes the next number of its financial year — one series, no gaps, at most
+   16 characters (Rule 46(b)) — and the recipient, GSTIN, place of supply and tax are fixed. An earlier date than the
+   last issued invoice is refused. Place of supply: the client's GSTIN state; for an unregistered client, the state
+   on the client master, else the firm's state (s. 12(2), IGST Act). Same state → CGST + SGST; other state → IGST.
+   An issued invoice is never changed or deleted: it can only be **cancelled** with a reason, and the number stays
+   used (reported as cancelled in Table 13 of GSTR-1). After GSTR-1 is filed, use a credit note in the accounts.
+4. **Print / PDF** with all Rule 46 particulars, amount in words (Indian system), reverse charge "No", bank details
+   and signatory.
+5. **Receipts**: amount received plus **TDS deducted by the client** settles the invoice; allocated to the oldest
+   invoices first, or as typed against each invoice; anything left stays **on account** (an advance) and can be
+   allocated later from *Outstanding*. A cancelled receipt (e.g. a bounced cheque) reopens its invoices.
+6. **Outstanding**: by client, aged 0–30 / 31–60 / 61–90 / 91–180 / over 180 days from the invoice date, with the
+   amount past the due date and money on account; Excel. The client page shows the fees due.
+7. **Profitability** (Partner only): fees billed (taxable value) against the cost of time logged — hours × each
+   person's confidential cost rate — margin and fees per hour, least profitable first. Staff without a cost rate
+   are flagged.
+8. **Invoice register** (Excel, current financial year): all invoices, and B2B, B2CL (inter-state to unregistered
+   above ₹1 lakh), B2CS, HSN/SAC summary and document summary sheets laid out for preparing **GSTR-1**. The app does
+   not file GSTR-1 or generate e-invoices (IRN): e-invoicing applies only above the turnover limit.
+
+## What Phase 3.6 adds (Client mail)
+
+1. **Reading the office mailbox** (*Mail settings → Reading client emails*, Partner only), every 5 minutes by
+   default, with the same Gmail App Password used for sending. It is **read-only**: nothing is marked read, moved or
+   deleted, so the mailbox looks the same in Gmail. The first read starts from that moment — old mail is not copied.
+2. **Only client mail is kept:** a reply to an email the app sent (recognised by its Message-ID, so the task is known
+   too), or an email from a client's or client contact's address. Other mail, auto-replies and the office's own
+   emails are left alone (data minimisation — DPDP Act, 2023).
+3. **Client mail** (*Office control*): client, task, the **suggested document** (from words in the subject and file
+   names — set them on *Document types*), the email text and its attachments. Check, then **Record**: it goes into
+   the In-Out register and moves the waiting work, stops reminders and acknowledges — nothing is recorded without a
+   person confirming. Or **Ignore**.
+4. **Attachments** are kept in `mail_attachments\` on the server (up to 25 MB per email by default) and open as a
+   download from the app; larger emails are listed and opened from the mailbox. Include `mail_attachments\` in the
+   weekly copy to a pen drive — the daily backup covers the database only.
+5. **Microsoft 365 / Outlook:** Microsoft allows mailbox reading only with Microsoft sign-in (OAuth), which is not
+   supported yet; sending through Outlook still works. Gmail / Google Workspace works.
 
 ## What Phase 3.5 adds (WhatsApp Business)
 
@@ -137,11 +242,13 @@ PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve ov
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-91 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+103 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
 lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
 review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
 stale reminders), templates, reports, WhatsApp Business (Meta template text, consent, sending rules, refusals and
-retries, webhook signature, delivery ticks, replies and STOP), and that every page opens for the right roles.
+retries, webhook signature, delivery ticks, replies and STOP), client mail (read-only reading from "now", reply and
+address matching, skipped mail, document suggestion, attachments, recording), and that every page opens for the right
+roles.
 
 ## Layout
 
@@ -153,7 +260,8 @@ apps/clients/      clients, GST registrations, contacts, DSCs, custom fields, Ex
 apps/compliance/   service catalogue (catalogue.py), client services, extensions, due-date engine (engine.py)
 apps/work/         tasks, In-Out register, allocation.py, workflow.py, automation.py, timesheets, outbox
 apps/comms/        mail and WhatsApp settings, message templates (render.py), email engine (sender.py),
-                   WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies
+                   WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies,
+                   client mail reader (mailreader.py)
 apps/reports/      daily and monthly office reports (daily.py)
 serve.py           office-PC server (waitress + automation thread)
 windows/           install / start / stop / autostart / firewall scripts

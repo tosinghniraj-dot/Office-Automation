@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Receipts{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Billing</a> / Receipts</div>
+    <h1>Receipts</h1>
+    <div class="sub">Money received from clients. TDS deducted by the client counts towards settling the invoice; keep the TDS certificate. What is not allocated to an invoice stays on account.</div>
+  </div>
+  <a class="btn btn-primary" href="{% url 'billing:receipt_new' %}"><i class="bi bi-plus-lg me-1"></i>Record receipt</a>
+</div>
+{% with tab='receipts' %}{% include "billing/_nav.html" %}{% endwith %}
+<form class="mb-3" method="get"><input class="form-control form-control-sm" style="max-width: 260px" name="q" value="{{ q }}" placeholder="Client or receipt no."></form>
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">Receipt</th><th>Date</th><th>Client</th><th>Mode</th><th class="text-end">Received</th><th class="text-end">TDS</th><th>Against</th><th class="text-end">On account</th><th class="pe-4"></th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr class="{% if r.cancelled %}text-muted{% endif %}"><td class="ps-4 mono">{{ r.number }}</td><td>{{ r.date|date:"d-m-Y" }}</td><td>{{ r.client.name }}</td>
+        <td>{{ r.get_mode_display }}{% if r.reference %}<div class="small text-muted">{{ r.reference }}</div>{% endif %}</td>
+        <td class="text-end">{{ r.amount|inr:2 }}</td><td class="text-end">{{ r.tds|inr:2 }}</td>
+        <td class="small">{% for a in r.allocations.all %}<a href="{{ a.invoice.get_absolute_url }}">{{ a.invoice.number }}</a> ₹{{ a.amount|inr:2 }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+        <td class="text-end">{% if not r.cancelled %}{{ r.on_account|inr:2 }}{% endif %}</td>
+        <td class="pe-4">{% if r.cancelled %}<span class="rs-chip chip-grey" title="{{ r.cancel_reason }}">Cancelled</span>
+          {% elif user.is_partner %}<form method="post" action="{% url 'billing:receipt_cancel' r.pk %}" class="d-flex gap-1" data-confirm="Cancel receipt {{ r.number }}?">{% csrf_token %}<input class="form-control form-control-sm" name="reason" placeholder="Reason" required style="width: 140px"><button class="btn btn-sm btn-outline-danger">Cancel</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="9"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No receipts yet</div></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}

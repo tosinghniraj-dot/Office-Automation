@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Recovery passphrase{% endblock %}
+{% block content %}
+<div class="rs-page-head"><div>
+  <div class="rs-crumbs"><a href="{% url 'vault:home' %}">Credential vault</a> / Recovery passphrase</div>
+  <h1>Change the recovery passphrase</h1>
+  <div class="sub">The passphrase opens the vault on a new PC or from a backup. After changing it, replace the paper copy in the safe and destroy the old one.</div></div></div>
+<form method="post" class="rs-card rs-card-pad" novalidate autocomplete="off">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row g-3 mb-3">{% for field in form %}{% include "includes/_field.html" %}{% endfor %}</div>
+  <button class="btn btn-primary">Change passphrase</button>
+</form>
+{% endblock %}

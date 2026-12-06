@@ -183,6 +183,25 @@ DOCUMENT_TYPES = [
 ]
 
 
+# words in a client's email subject / file names that suggest each document (Client mail, Phase 3.6)
+DOCUMENT_KEYWORDS = {
+    "Sales register / sales invoices": "sales, sale, outward, gstr1, gstr-1, sales register",
+    "Purchase register / purchase invoices": "purchase, purchases, inward, 2b, gstr2b, gstr-2b, purchase register",
+    "Credit and debit notes": "credit note, debit note, cn, dn",
+    "Bank statement": "bank, statement, passbook, bank statement",
+    "Salary / payroll data": "salary, salaries, payroll, wages, pay sheet",
+    "Payments liable to TDS (vendor bills)": "tds, vendor, contractor, rent bill, professional fees",
+    "TCS collection details": "tcs",
+    "Trial balance / books of account": "trial balance, tally, ledger, books, backup",
+    "Investment and deduction proofs": "80c, 80d, investment, deduction, proof, lic, ppf, elss",
+    "Form 16 / income details": "form 16, form16, salary certificate, interest certificate",
+    "Director / partner / shareholder details": "director, din, shareholder, partner details, kyc",
+    "Loan and deposit details": "loan, deposit, unsecured",
+    "MSME vendor dues statement": "msme, udyam",
+    "Signed financial statements and AGM details": "signed, agm, balance sheet, audited",
+}
+
+
 def apply_work_defaults(Service, Skill):
     """Fill the Phase 2 work fields of the default services. Services whose work fields the office has
     already changed are left alone (only rows still at the field defaults are filled)."""

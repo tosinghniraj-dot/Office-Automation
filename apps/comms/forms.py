@@ -9,7 +9,9 @@ class MailSettingsForm(StyledFormMixin, forms.ModelForm):
         model = MailSettings
         fields = ["enabled", "test_mode", "test_address", "provider", "smtp_host", "smtp_port", "username",
                   "from_name", "reply_to", "bcc_office", "send_from_hour", "send_until_hour", "daily_limit",
-                  "daily_report_enabled", "daily_report_hour", "daily_report_to"]
+                  "daily_report_enabled", "daily_report_hour", "daily_report_to",
+                  "read_enabled", "imap_host", "imap_folder", "read_every_minutes", "save_attachments",
+                  "attachment_limit_mb"]
 
 
 class TemplateForm(StyledFormMixin, forms.ModelForm):
@@ -46,3 +48,31 @@ class TestWhatsAppForm(StyledFormMixin, forms.Form):
 
 class TestEmailForm(StyledFormMixin, forms.Form):
     to = forms.EmailField(label="Send a test email to")
+
+
+class RecordEmailForm(StyledFormMixin, forms.Form):
+    """Client mail → In-Out register."""
+
+    client = forms.ModelChoiceField(queryset=None, label="Client")
+    document_type = forms.ModelChoiceField(queryset=None, label="Document")
+    period_key = forms.CharField(label="For period (optional)", required=False, max_length=10,
+                                 widget=forms.TextInput(attrs={"placeholder": "e.g. 2026-11"}))
+
+    def __init__(self, *args, **kwargs):
+        from apps.clients.models import Client
+        from apps.work.models import DocumentType
+
+        super().__init__(*args, **kwargs)
+        self.fields["client"].queryset = Client.objects.filter(status=Client.Status.ACTIVE)
+        self.fields["document_type"].queryset = DocumentType.objects.filter(is_active=True)
+
+    def clean_period_key(self):
+        key = (self.cleaned_data.get("period_key") or "").strip().upper()
+        if key:
+            from apps.compliance.engine import parse_period_key
+
+            try:
+                parse_period_key(key)
+            except ValueError as exc:
+                raise forms.ValidationError(str(exc))
+        return key

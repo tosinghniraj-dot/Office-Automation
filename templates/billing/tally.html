@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Tally export{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'billing:invoices' %}">Billing</a> / Tally export</div>
+    <h1>Tally export</h1>
+    <div class="sub">Issued invoices as Sales vouchers and receipts as Receipt vouchers, bill-wise, in an XML file for TallyPrime: <b>Gateway of Tally → Import → Transactions</b> (ledgers: <b>Import → Masters</b>). Each voucher goes once; the next export picks up only what is new.</div>
+  </div>
+  {% if user.is_partner %}<a class="btn btn-light" href="{% url 'billing:tally_settings' %}"><i class="bi bi-sliders me-1"></i>Ledger names</a>{% endif %}
+</div>
+{% include "billing/_nav.html" %}
+<div class="alert alert-warning small"><b>Before the first import:</b> take a backup of the Tally company and import into a copy first. Ledger and voucher-type names below must match the Tally company exactly — export the client ledgers first if they are not yet in Tally.</div>
+<div class="row g-3">
+  <div class="col-lg-5">
+    <section class="rs-card rs-card-pad h-100">
+      <h2 class="rs-card-title">Export</h2>
+      <div class="small text-muted mb-2">{{ start|date:"d-m-Y" }} to {{ end|date:"d-m-Y" }}: <b>{{ pending_inv }}</b> invoices and <b>{{ pending_rec }}</b> receipts not yet sent to Tally.</div>
+      <form method="post" novalidate>{% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label" for="{{ form.what.id_for_label }}">{{ form.what.label }}</label>{{ form.what }}</div>
+          {% for field in form %}{% if field.name == 'date_from' or field.name == 'date_to' %}<div class="col-6"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for e in field.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</div>{% endif %}{% endfor %}
+          {% for field in form %}{% if field.name == 'include_earlier' or field.name == 'firm_ledgers' %}<div class="col-12"><div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label><div class="form-text">{{ field.help_text }}</div></div></div>{% endif %}{% endfor %}
+        </div>
+        <button class="btn btn-primary mt-3"><i class="bi bi-download me-1"></i>Make the XML file</button>
+      </form>
+    </section>
+  </div>
+  <div class="col-lg-7 d-flex flex-column gap-3">
+    {% if cancel_by_hand or receipts_cancelled %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title text-danger">Cancel these in Tally by hand</h2>
+      <div class="small text-muted mb-2">They were cancelled here after they had gone to Tally.</div>
+      {% for i in cancel_by_hand %}<div class="small">Sales <span class="mono">{{ i.number }}</span> · {{ i.date|date:"d-m-Y" }} · {{ i.client.name }} · ₹{{ i.total|inr:2 }} — {{ i.cancel_reason }}</div>{% endfor %}
+      {% for r in receipts_cancelled %}<div class="small">Receipt <span class="mono">{{ r.number }}</span> · {{ r.date|date:"d-m-Y" }} · {{ r.client.name }} · ₹{{ r.amount|inr:2 }} — {{ r.cancel_reason }}</div>{% endfor %}
+    </section>
+    {% endif %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">How the vouchers are made</h2>
+      <table class="table table-sm small mb-0">
+        <tr><th>Sales</th><td>Dr <b>{client}</b> (New Ref = invoice no.) · Cr <b>{{ ts.fees_ledger }}</b> · Cr <b>{{ ts.cgst_ledger }}</b> + <b>{{ ts.sgst_ledger }}</b> or <b>{{ ts.igst_ledger }}</b> · Cr <b>{{ ts.reimbursement_ledger }}</b> · <b>{{ ts.round_off_ledger }}</b> — voucher type <b>{{ ts.sales_voucher_type }}</b></td></tr>
+        <tr><th>Receipt</th><td>Dr <b>{{ ts.bank_ledger }}</b> (or <b>{{ ts.cash_ledger }}</b>) · Dr <b>{{ ts.tds_ledger }}</b> · Cr <b>{client}</b> (Agst Ref per invoice, On Account for the rest) — voucher type <b>{{ ts.receipt_voucher_type }}</b></td></tr>
+        <tr><th>Client ledger</th><td>{{ ts.get_party_name_display }}, under <b>{{ ts.party_group }}</b></td></tr>
+      </table>
+      <div class="small text-muted mt-2">Money on account allocated here later is not sent again — adjust the bill references in Tally if needed. A receipt is debited to one bank ledger; change it in Tally where another account was used.</div>
+    </section>
+    <section class="rs-card overflow-hidden">
+      <div class="rs-card-pad pb-2"><h2 class="rs-card-title mb-0">Files made</h2></div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th class="ps-4">When</th><th>Period</th><th>What</th><th class="text-end">Invoices</th><th class="text-end">Receipts</th><th class="text-end pe-4">Ledgers</th></tr></thead>
+        <tbody>{% for e in exports %}<tr><td class="ps-4 small">{{ e.at|date:"d-m-Y H:i" }}<div class="text-muted">{{ e.user|default:"—" }}</div></td><td class="small">{{ e.date_from|date:"d-m-Y" }} – {{ e.date_to|date:"d-m-Y" }}</td><td class="small">{{ e.what }}{% if e.included_earlier %} <span class="rs-chip chip-amber">incl. earlier</span>{% endif %}</td><td class="text-end">{{ e.invoices }}</td><td class="text-end">{{ e.receipts }}</td><td class="text-end pe-4">{{ e.ledgers }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="small text-muted ps-4">None yet.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

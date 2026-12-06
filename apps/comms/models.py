@@ -9,6 +9,8 @@ MessageTemplate  the wording of every automatic message, per channel, editable b
 WhatsAppSettings how the WhatsApp Business Platform (Cloud API) sends. The ACCESS TOKEN IS NOT STORED HERE: it is
                  read from OFFICE_WHATSAPP_TOKEN in config.env, like the email password.
 WhatsAppInbound  replies and status words received from clients (needs the webhook, i.e. a hosted address).
+InboundEmail     an email from a client read from the office mailbox (IMAP, Phase 3.6), waiting to be recorded in
+                 the In-Out register.
 """
 import os
 import re
@@ -20,6 +22,7 @@ PROVIDERS = {
     "GMAIL": ("smtp.gmail.com", 587),
     "OUTLOOK": ("smtp.office365.com", 587),
 }
+IMAP_HOSTS = {"GMAIL": "imap.gmail.com", "OUTLOOK": "outlook.office365.com"}
 
 
 class MailSettings(models.Model):
@@ -53,6 +56,22 @@ class MailSettings(models.Model):
                                        help_text="Comma-separated. Blank = every active Partner with an email address.")
     last_test = models.CharField(max_length=255, blank=True, editable=False)
 
+    # Phase 3.6 — reading client emails (IMAP). Read-only: nothing in the mailbox is marked, moved or deleted.
+    read_enabled = models.BooleanField(
+        "Read client emails", default=False,
+        help_text="Every few minutes, look in the office mailbox for emails from clients (or replies to the "
+                  "office's emails) and list them under Client mail, to record in the In-Out register.")
+    imap_host = models.CharField("Incoming mail server (IMAP)", max_length=120, blank=True, help_text="Only for 'Other'.")
+    imap_folder = models.CharField("Folder to read", max_length=80, default="INBOX")
+    read_every_minutes = models.PositiveSmallIntegerField("Read every (minutes)", default=5)
+    save_attachments = models.BooleanField(
+        default=True, help_text="Keep a copy of the client's attachments on this server, to open from the app.")
+    attachment_limit_mb = models.PositiveSmallIntegerField("Largest email to copy (MB)", default=25)
+    imap_uidvalidity = models.CharField(max_length=20, blank=True, editable=False)
+    imap_last_uid = models.PositiveBigIntegerField(default=0, editable=False)
+    last_read_at = models.DateTimeField(null=True, blank=True, editable=False)
+    last_read_result = models.CharField(max_length=255, blank=True, editable=False)
+
     class Meta:
         verbose_name = "mail settings"
         verbose_name_plural = "mail settings"
@@ -78,6 +97,24 @@ class MailSettings(models.Model):
         return os.environ.get("OFFICE_SMTP_PASSWORD", "")
 
     @property
+    def incoming_host(self):
+        return IMAP_HOSTS.get(self.provider, self.imap_host)
+
+    @property
+    def read_ready(self):
+        """(ok, reason) — can the mailbox be read?"""
+        if not self.read_enabled:
+            return False, "Reading client emails is switched off"
+        if self.provider == self.Provider.OUTLOOK:
+            return False, ("Microsoft 365 allows mailbox reading only with Microsoft sign-in (OAuth), which is not "
+                           "supported yet — use Gmail / Google Workspace, or another IMAP server")
+        if not (self.username and self.incoming_host):
+            return False, "The mailbox / incoming mail server is not filled in"
+        if not self.password():
+            return False, "OFFICE_SMTP_PASSWORD is not set in config.env"
+        return True, ""
+
+    @property
     def ready(self):
         """(ok, reason) — can emails be sent at all?"""
         if not self.enabled:
@@ -101,6 +138,12 @@ class MailSettings(models.Model):
             errors["smtp_host"] = "Give the mail server name."
         if self.enabled and self.test_mode and not self.test_address:
             errors["test_address"] = "Needed while test mode is on."
+        if self.read_enabled and self.provider == self.Provider.OTHER and not self.imap_host:
+            errors["imap_host"] = "Give the incoming (IMAP) mail server name."
+        if not 1 <= self.read_every_minutes <= 60:
+            errors["read_every_minutes"] = "1 to 60."
+        if not 1 <= self.attachment_limit_mb <= 50:
+            errors["attachment_limit_mb"] = "1 to 50."
         if errors:
             raise ValidationError(errors)
 
@@ -246,3 +289,39 @@ class WhatsAppInbound(models.Model):
 
     def __str__(self):
         return f"{self.from_number}: {self.text[:40]}"
+
+
+class InboundEmail(models.Model):
+    """An email from a client, read from the office mailbox. Only mail from a known client address, or a reply to an
+    email the app sent, is kept — the rest of the mailbox is never copied."""
+
+    class Status(models.TextChoices):
+        NEW = "NEW", "To record"
+        RECORDED = "RECORDED", "Recorded in In-Out register"
+        IGNORED = "IGNORED", "Ignored"
+
+    message_id = models.CharField(max_length=255, unique=True)
+    imap_uid = models.PositiveBigIntegerField(default=0)
+    received_at = models.DateTimeField(db_index=True)
+    from_address = models.CharField(max_length=254)
+    from_name = models.CharField(max_length=120, blank=True)
+    subject = models.CharField(max_length=255, blank=True)
+    body_text = models.TextField(blank=True)
+    attachments = models.JSONField(default=list, blank=True, help_text="[{name, size, path}] — path empty if not kept")
+    client = models.ForeignKey("clients.Client", null=True, blank=True, on_delete=models.SET_NULL, related_name="emails_in")
+    task = models.ForeignKey("work.Task", null=True, blank=True, on_delete=models.SET_NULL, related_name="emails_in",
+                             help_text="The task whose reminder this email replies to")
+    match_note = models.CharField(max_length=160, blank=True)
+    suggested_document = models.ForeignKey("work.DocumentType", null=True, blank=True, on_delete=models.SET_NULL,
+                                           related_name="+")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.NEW, db_index=True)
+    inout_entry = models.ForeignKey("work.InOutEntry", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    handled_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    handled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-received_at", "-pk"]
+        verbose_name = "client email"
+
+    def __str__(self):
+        return f"{self.from_address}: {self.subject[:60]}"

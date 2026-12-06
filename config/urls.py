@@ -12,6 +12,7 @@ urlpatterns = [
     path("audit-trail/", core_views.activity_log, name="activity_log"),
     path("audit-trail/verify/", core_views.verify_audit_chain, name="verify_chain"),
     path("connect/", core_views.connect_devices, name="connect"),
+    path("connect/office-ca.crt", core_views.office_certificate, name="office_certificate"),
     path("settings/firm/", core_views.firm_settings, name="firm_settings"),
     path("health/", core_views.health, name="health"),
     path("login/", account_views.login_view, name="login"),
@@ -22,6 +23,9 @@ urlpatterns = [
     path("work/", include("apps.work.urls")),
     path("messages/", include("apps.comms.urls")),
     path("reports/", include("apps.reports.urls")),
+    path("billing/", include("apps.billing.urls")),
+    path("vault/", include("apps.vault.urls")),
+    path("history/", include("apps.history.urls")),
     path("admin/", admin.site.urls),
 ]
 

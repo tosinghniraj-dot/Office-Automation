@@ -20,7 +20,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-APP_VERSION = "3.5.0 (Phase 3.5)"
+APP_VERSION = "5.0.0 (Phase 5)"
 
 
 def _load_config_env(path):
@@ -73,6 +73,9 @@ INSTALLED_APPS = [
     "apps.work",
     "apps.comms",
     "apps.reports",
+    "apps.billing",
+    "apps.vault",
+    "apps.history",
 ]
 
 MIDDLEWARE = [
@@ -140,6 +143,8 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
+# Credential vault: passwords are shown only over HTTPS or on the server PC itself (loopback).
+VAULT_REQUIRE_HTTPS = env_bool("OFFICE_VAULT_REQUIRE_HTTPS", True)
 SESSION_COOKIE_AGE = 60 * 60 * 10  # one working day
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # "Keep me signed in" switches this off per session
 

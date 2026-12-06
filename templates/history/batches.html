@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Work history imports{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'history:list' %}">Work history</a> / Imports</div>
+    <h1>Imports</h1>
+    <div class="sub">Each file imported is one batch. If a file went in wrongly (wrong columns, wrong file), remove the batch and import again.</div>
+  </div>
+  {% if user.is_partner %}<form method="post" action="{% url 'history:relink' %}">{% csrf_token %}<button class="btn btn-light" title="Match records without a client again — e.g. after adding clients or correcting File Nos."><i class="bi bi-link-45deg me-1"></i>Match clients again</button></form>{% endif %}
+</div>
+{% with tab='batches' %}{% include "history/_nav.html" %}{% endwith %}
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th class="ps-4">File</th><th>Imported</th><th class="text-end">Rows</th><th class="text-end">Imported</th><th class="text-end">Duplicates</th><th class="text-end">No client</th><th>Columns used</th><th class="pe-4"></th></tr></thead>
+    <tbody>{% for b in batches %}
+      <tr><td class="ps-4"><a href="{% url 'history:list' %}?batch={{ b.pk }}">{{ b.file_name }}</a><div class="small text-muted">{{ b.source }}</div></td>
+        <td class="small">{{ b.imported_at|date:"d-m-Y H:i" }}<div class="text-muted">{{ b.imported_by|default:"—" }}</div></td>
+        <td class="text-end">{{ b.rows_read|inr }}</td><td class="text-end">{{ b.rows_imported|inr }}</td><td class="text-end">{{ b.rows_duplicate|inr }}</td><td class="text-end">{{ b.rows_unmatched|inr }}</td>
+        <td class="small">{% for k, v in b.mapping.items %}{{ k }} ← <i>{{ v }}</i>{% if not forloop.last %}; {% endif %}{% endfor %}</td>
+        <td class="pe-4">{% if user.is_partner %}<form method="post" action="{% url 'history:batch_delete' b.pk %}" data-confirm="Remove this import and its {{ b.rows_imported }} records?">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Remove</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="8"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">Nothing imported yet</div></div></td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}
