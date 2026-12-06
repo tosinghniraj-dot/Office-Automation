@@ -20,4 +20,6 @@ urlpatterns = [
     path("outstanding/", views.outstanding, name="outstanding"),
     path("profitability/", views.profitability, name="profitability"),
     path("settings/", views.billing_settings, name="settings"),
+    path("tally/", views.tally, name="tally"),
+    path("tally/settings/", views.tally_settings, name="tally_settings"),
 ]

@@ -57,7 +57,11 @@ def today():
 
 @register.filter
 def get_item(d, key):
-    return d.get(key) if hasattr(d, "get") else None
+    if hasattr(d, "get"):
+        return d.get(key)
+    if isinstance(d, (list, tuple)) and isinstance(key, int) and -len(d) <= key < len(d):
+        return d[key]
+    return None
 
 
 @register.simple_tag(takes_context=True)

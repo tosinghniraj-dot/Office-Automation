@@ -222,7 +222,7 @@
   <div class="tab-pane fade {% if tab == 'work' %}show active{% endif %}" id="t-work" role="tabpanel">
     <div class="row g-3">
       <div class="col-xl-7">
-        <section class="rs-card overflow-hidden h-100">
+        <section class="rs-card overflow-hidden">
           <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Tasks</h2>
             <a class="ms-auto small" href="{% url 'work:tasks' %}?client={{ client.pk }}&stage=all">All tasks of this client</a></div>
           {% if tasks %}
@@ -241,6 +241,20 @@
           </table></div>
           {% else %}<div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No tasks yet</div><div>Tasks are created automatically about 45 days before each due date.</div></div>{% endif %}
         </section>
+        {% if history_count %}
+        <section class="rs-card overflow-hidden mt-3">
+          <div class="px-4 pt-3 pb-2 d-flex align-items-center gap-2"><h2 class="rs-card-title mb-0">Earlier work (MyTask)</h2><span class="rs-chip chip-grey">{{ history_count }}</span>
+            {% if user.can_edit_masters %}<a class="ms-auto small" href="{% url 'history:list' %}?client={{ client.pk }}">All {{ history_count }} records</a>{% endif %}</div>
+          <div class="table-responsive"><table class="table align-middle mb-0">
+            <thead><tr><th class="ps-4">Completed</th><th>Work · period</th><th class="pe-4">Done by · ARN</th></tr></thead>
+            <tbody>{% for r in history %}
+              <tr><td class="ps-4 small text-nowrap">{{ r.completed_on|date:"d-m-Y"|default:"—" }}{% if r.on_time is False %} <span class="rs-chip chip-red">late</span>{% endif %}</td>
+                <td>{{ r.work }}<div class="small text-muted">{{ r.period }}{% if r.due_date %} · due {{ r.due_date|date:"d-m-Y" }}{% endif %}{% if r.status %} · {{ r.status }}{% endif %}</div></td>
+                <td class="pe-4 small">{% if r.staff %}{{ r.staff }}{% else %}{{ r.staff_name|default:"—" }}{% endif %}{% if r.arn %}<div class="mono text-muted">{{ r.arn }}</div>{% endif %}</td></tr>
+            {% endfor %}</tbody>
+          </table></div>
+        </section>
+        {% endif %}
       </div>
       <div class="col-xl-5">
         <section class="rs-card overflow-hidden h-100">

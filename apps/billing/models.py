@@ -138,6 +138,7 @@ class Invoice(models.Model):
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     issued_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    tally_exported_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-date", "-seq", "-pk"]
@@ -313,6 +314,7 @@ class Receipt(models.Model):
     cancel_reason = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    tally_exported_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-date", "-seq"]
@@ -342,3 +344,72 @@ class ReceiptAllocation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["receipt", "invoice"], name="uniq_allocation")]
+
+
+class TallySettings(models.Model):
+    """Ledger and voucher-type names exactly as they are in the firm's own Tally company."""
+
+    class PartyName(models.TextChoices):
+        NAME = "NAME", "Client name"
+        NAME_FILE = "NAME_FILE", "Client name (File No.)"
+
+    party_name = models.CharField(
+        "Party ledger name", max_length=10, choices=PartyName.choices, default=PartyName.NAME,
+        help_text="How client ledgers are named in Tally. Must match existing ledgers, or Tally creates none "
+                  "and refuses the voucher.")
+    party_group = models.CharField(max_length=60, default="Sundry Debtors")
+    sales_voucher_type = models.CharField(max_length=60, default="Sales")
+    receipt_voucher_type = models.CharField(max_length=60, default="Receipt")
+    fees_ledger = models.CharField("Professional fees ledger", max_length=100, default="Professional Fees")
+    fees_group = models.CharField(max_length=60, default="Sales Accounts")
+    cgst_ledger = models.CharField("CGST ledger", max_length=100, default="Output CGST")
+    sgst_ledger = models.CharField("SGST ledger", max_length=100, default="Output SGST")
+    igst_ledger = models.CharField("IGST ledger", max_length=100, default="Output IGST")
+    reimbursement_ledger = models.CharField(
+        max_length=100, default="Reimbursement of Expenses",
+        help_text="Amounts recovered as pure agent (Rule 33) — usually the ledger to which the payment was debited.")
+    reimbursement_group = models.CharField(max_length=60, default="Loans & Advances (Asset)")
+    round_off_ledger = models.CharField(max_length=100, default="Round Off")
+    round_off_group = models.CharField(max_length=60, default="Indirect Expenses")
+    bank_ledger = models.CharField(
+        "Bank ledger", max_length=100, default="Bank Account",
+        help_text="Receipts by bank transfer, UPI and cheque are debited here.")
+    cash_ledger = models.CharField(max_length=100, default="Cash")
+    tds_ledger = models.CharField("TDS receivable ledger", max_length=100, default="TDS Receivable")
+    tds_group = models.CharField(max_length=60, default="Loans & Advances (Asset)")
+
+    class Meta:
+        verbose_name = verbose_name_plural = "Tally settings"
+
+    def __str__(self):
+        return "Tally settings"
+
+    @classmethod
+    def get(cls):
+        obj = cls.objects.order_by("pk").first()
+        return obj or cls.objects.create()
+
+    def party_ledger(self, client):
+        if self.party_name == self.PartyName.NAME_FILE and client.file_no:
+            return f"{client.name} ({client.file_no})"
+        return client.name
+
+
+class TallyExport(models.Model):
+    """One XML file given out for Tally, so the office knows what has already gone in."""
+
+    at = models.DateTimeField(auto_now_add=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    date_from = models.DateField()
+    date_to = models.DateField()
+    what = models.CharField(max_length=60)
+    invoices = models.PositiveIntegerField(default=0)
+    receipts = models.PositiveIntegerField(default=0)
+    ledgers = models.PositiveIntegerField(default=0)
+    included_earlier = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-at"]
+
+    def __str__(self):
+        return f"Tally export {self.date_from:%d-%m-%Y} to {self.date_to:%d-%m-%Y}"

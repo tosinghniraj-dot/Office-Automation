@@ -12,8 +12,8 @@ from django.views.decorators.http import require_POST
 
 from apps.billing import services
 from apps.billing.forms import (BillingSettingsForm, BulkDraftForm, CancelForm, InvoiceForm, LineFormSet,
-                                NewInvoiceForm, ReceiptForm, ServiceRateForm)
-from apps.billing.models import BillingSettings, Invoice, Receipt, ServiceRate, fy_of
+                                NewInvoiceForm, ReceiptForm, ServiceRateForm, TallyExportForm, TallySettingsForm)
+from apps.billing.models import BillingSettings, Invoice, Receipt, ServiceRate, TallyExport, TallySettings, fy_of
 from apps.clients.models import Client
 from apps.compliance.models import Service
 from apps.core import audit
@@ -431,3 +431,78 @@ def billing_settings(request):
     example = cfg.number_for(fy_of(timezone.localdate()), 1)
     return render(request, "billing/settings.html", {"form": form, "rate_forms": rate_forms, "example": example,
                                                      "firm": FirmProfile.get()})
+
+
+# ── Tally ───────────────────────────────────────────────────────────────────
+
+def tally(request):
+    _need_editor(request.user)
+    start, end = _fy_range(request)
+    form = TallyExportForm(request.POST or None, initial={"date_from": start, "date_to": end})
+    if request.method == "POST" and form.is_valid():
+        from apps.billing import tally as tx
+
+        d = form.cleaned_data
+        what, label = d["what"], dict(TallyExportForm.WHAT)[d["what"]]
+        stamp = f"{d['date_from']:%Y%m%d}-{d['date_to']:%Y%m%d}"
+        if what == "ledgers":
+            ids = set(Invoice.objects.filter(date__gte=d["date_from"], date__lte=d["date_to"])
+                      .exclude(status=Invoice.Status.DRAFT).values_list("client_id", flat=True))
+            ids |= set(Receipt.objects.filter(date__gte=d["date_from"], date__lte=d["date_to"])
+                       .values_list("client_id", flat=True))
+            clients = Client.objects.filter(pk__in=ids).prefetch_related("gst_registrations").order_by("name")
+            data, n = tx.ledgers_xml(clients, include_firm=d["firm_ledgers"])
+            TallyExport.objects.create(user=request.user, date_from=d["date_from"], date_to=d["date_to"], what=label,
+                                       ledgers=n)
+            audit.log(request.user, ActivityLog.Action.OTHER, None, model="Tally export",
+                      note=f"Tally ledgers exported: {n}")
+            return _xml(data, f"tally-ledgers-{stamp}.xml")
+        invoices, receipts, _hand, _rc = tx.select(d["date_from"], d["date_to"], d["include_earlier"])
+        if what == "invoices":
+            receipts = []
+        elif what == "receipts":
+            invoices = []
+        if not invoices and not receipts:
+            messages.info(request, "Nothing to export for these dates" + ("" if d["include_earlier"] else
+                                   " that has not gone to Tally already") + ".")
+            return redirect(request.path + f"?from={d['date_from']}&to={d['date_to']}")
+        data = tx.vouchers_xml(invoices, receipts)
+        problems = tx.check_balanced(data)
+        if problems:  # never hand out a file Tally would reject or post wrongly
+            messages.error(request, "Export stopped — " + "; ".join(problems[:5]))
+            return redirect("billing:tally")
+        with transaction.atomic():
+            tx.mark_exported(invoices, receipts)
+            TallyExport.objects.create(user=request.user, date_from=d["date_from"], date_to=d["date_to"], what=label,
+                                       invoices=len(invoices), receipts=len(receipts),
+                                       included_earlier=d["include_earlier"])
+            audit.log(request.user, ActivityLog.Action.OTHER, None, model="Tally export",
+                      note=f"Tally vouchers exported {d['date_from']:%d-%m-%Y} to {d['date_to']:%d-%m-%Y}: "
+                           f"{len(invoices)} invoices, {len(receipts)} receipts")
+        return _xml(data, f"tally-vouchers-{stamp}.xml")
+    from apps.billing import tally as tx
+
+    pending_inv, pending_rec, cancel_by_hand, receipts_cancelled = tx.select(start, end)
+    return render(request, "billing/tally.html", {
+        "form": form, "tab": "tally", "ts": TallySettings.get(), "exports": TallyExport.objects.select_related("user")[:20],
+        "pending_inv": len(pending_inv), "pending_rec": len(pending_rec), "cancel_by_hand": cancel_by_hand,
+        "receipts_cancelled": receipts_cancelled, "start": start, "end": end,
+    })
+
+
+def _xml(data, name):
+    resp = HttpResponse(data, content_type="application/xml; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{name}"'
+    return resp
+
+
+def tally_settings(request):
+    _need_partner(request.user, "change the Tally settings")
+    ts = TallySettings.get()
+    form = TallySettingsForm(request.POST or None, instance=ts)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        audit.log(request.user, ActivityLog.Action.UPDATE, ts, changes={k: form.cleaned_data[k] for k in form.changed_data})
+        messages.success(request, "Tally settings saved.")
+        return redirect("billing:tally")
+    return render(request, "billing/tally_settings.html", {"form": form, "tab": "tally"})

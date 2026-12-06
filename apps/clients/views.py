@@ -123,6 +123,8 @@ class ClientDetail(DetailView):
             inout=c.inout.select_related("document_type", "recorded_by")[:15],
         )
         ctx["portal_logins"] = c.credentials.count()
+        ctx["history"] = c.history.select_related("staff")[:25]
+        ctx["history_count"] = c.history.count()
         if self.request.user.can_edit_masters:
             from apps.billing.services import client_balance
 

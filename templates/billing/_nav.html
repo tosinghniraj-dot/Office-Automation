@@ -2,6 +2,7 @@
   <a class="btn btn-sm {% if tab == 'invoices' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:invoices' %}"><i class="bi bi-receipt me-1"></i>Invoices</a>
   <a class="btn btn-sm {% if tab == 'receipts' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:receipts' %}"><i class="bi bi-cash-coin me-1"></i>Receipts</a>
   <a class="btn btn-sm {% if tab == 'outstanding' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:outstanding' %}"><i class="bi bi-hourglass-split me-1"></i>Outstanding</a>
+  <a class="btn btn-sm {% if tab == 'tally' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:tally' %}"><i class="bi bi-box-arrow-up-right me-1"></i>Tally export</a>
   {% if user.is_partner %}<a class="btn btn-sm {% if tab == 'profit' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:profitability' %}"><i class="bi bi-graph-up-arrow me-1"></i>Profitability</a>
   <a class="btn btn-sm {% if tab == 'settings' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'billing:settings' %}"><i class="bi bi-gear me-1"></i>Billing settings</a>{% endif %}
 </div>

@@ -13,8 +13,8 @@ The firm's own web application for running the CA office: clients, compliance du
 | 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
 | 3.7 – Later | SMS to staff (after DLT) | On hold |
 | 4 – Revenue | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | Done |
-| **4.5 – Credential vault** | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | **This release** |
-| 5 – Integration | MyTask history import, Tally export | |
+| 4.5 – Credential vault | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | Done |
+| **5 – Integration** | Work history imported from MyTask (any Excel / CSV layout, columns recognised and correctable, undo per batch) on each client's page; invoices and receipts exported to Tally as Sales / Receipt vouchers, bill-wise, with client ledger masters | **This release** |
 
 ## Office decisions built in
 
@@ -28,6 +28,21 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 5 adds (MyTask history and Tally export)
+
+**Work history from MyTask** (*Reports → Work history*; import by the Partner)
+- Export the completed tasks from MyTask to Excel or CSV. The heading row is found automatically (title rows above it are fine) and each column is matched by its usual names — Client Code / File No., Client Name, PAN, Task, Period, Due Date, Completed On, Assigned To, ARN, Hours, Remarks. The proposed mapping is shown with the first values and can be corrected before anything is saved.
+- Clients are found by File No., then PAN, then exact name; services and staff by name. Dates are read day-first (05/04/2025, 05-04-25, 5-Apr-2025, Excel dates). Rows with a bad date are listed and left out; rows whose client is not found are kept and can be matched later (*Imports → Match clients again*).
+- Importing the same export twice adds nothing (same client, work, period, dates and ARN = the same record). Each file is a batch the Partner can remove.
+- History is an archive only — it never creates tasks, reminders or allocation. It appears on the client page (*Work & In-Out*, visible to staff), is searchable by client, year, staff and ARN, and exports to Excel.
+
+**Tally export** (*Billing → Tally export*; ledger names by the Partner)
+- An XML file for TallyPrime / Tally.ERP 9: *Gateway of Tally → Import → Transactions* (ledgers: *Import → Masters*).
+- Sales voucher per issued invoice: Dr client (bill-wise New Ref = invoice no.), Cr Professional Fees, Cr Output CGST + SGST or IGST, Cr reimbursement ledger (pure agent, Rule 33), round off. Receipt voucher per receipt: Dr Bank or Cash, Dr TDS Receivable, Cr client with Agst Ref per invoice and On Account for the rest.
+- Each voucher goes once; the next export picks up only what is new. An invoice or receipt cancelled after it went to Tally is listed for cancelling in Tally by hand. Every voucher is checked to balance before the file is given out.
+- Client ledgers (under Sundry Debtors, bill-wise on, GSTIN, state, PAN, address) and the firm's own ledgers can be exported as masters.
+- Ledger and voucher-type names are set in *Tally export → Ledger names* and must match the Tally company exactly. **Take a backup of the Tally company and try the first file on a copy.**
 
 ## What Phase 4.5 adds (Credential vault and HTTPS)
 
