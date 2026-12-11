@@ -152,6 +152,7 @@ class MessageTemplate(models.Model):
     class Channel(models.TextChoices):
         EMAIL = "EMAIL", "Email"
         WHATSAPP = "WHATSAPP", "WhatsApp"
+        SMS = "SMS", "SMS (staff)"
 
     kind = models.CharField(max_length=10)  # OutgoingMessage.Kind value
     channel = models.CharField(max_length=8, choices=Channel.choices)
@@ -164,6 +165,10 @@ class MessageTemplate(models.Model):
     wa_language = models.CharField(
         "Template language code", max_length=10, default="en",
         help_text="As chosen in Meta when the template was created, e.g. en, en_US, hi.")
+    dlt_template_id = models.CharField(
+        "DLT template ID", max_length=30, blank=True,
+        help_text="SMS only: the ID under which the DLT portal approved exactly the text shown on this page. "
+                  "Blank = this alert goes by email instead.")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -180,6 +185,15 @@ class MessageTemplate(models.Model):
         if bad:
             raise ValidationError(f"Unknown placeholder(s): {', '.join('{' + b + '}' for b in bad)}. "
                                   f"Use only those listed on the page.")
+        if self.channel == self.Channel.SMS:
+            from apps.comms.sms import dlt_problems
+
+            self.dlt_template_id = "".join(self.dlt_template_id.split())
+            if self.dlt_template_id and not self.dlt_template_id.isdigit():
+                raise ValidationError({"dlt_template_id": "Digits only, as shown on the DLT portal."})
+            problems = dlt_problems(self.body)
+            if problems:
+                raise ValidationError({"body": problems})
         if self.wa_template_name:
             from apps.comms.whatsapp import TEMPLATE_NAME_RE, meta_problems
 
@@ -325,3 +339,133 @@ class InboundEmail(models.Model):
 
     def __str__(self):
         return f"{self.from_address}: {self.subject[:60]}"
+
+
+class StaffAlertSettings(models.Model):
+    """One row. Alerts to staff about their own work — by email (Mail settings) or SMS (after DLT registration).
+    SMS is never used for clients (office policy)."""
+
+    class Method(models.TextChoices):
+        GET = "GET", "GET (values in the address)"
+        POST_FORM = "POST_FORM", "POST (form)"
+        POST_JSON = "POST_JSON", "POST (JSON)"
+
+    work_ready = models.BooleanField("Work ready for you", default=True,
+                                     help_text="Data received (or work moved to you) — to the person allocated.")
+    review_request = models.BooleanField("Review requested", default=True, help_text="To the reviewer.")
+    returned = models.BooleanField("Returned for correction", default=True, help_text="To the person allocated.")
+    morning_list = models.BooleanField("Morning work list", default=True,
+                                       help_text="Each working morning: due today, overdue, for review, open.")
+    morning_hour = models.PositiveSmallIntegerField(default=9)
+
+    sms_enabled = models.BooleanField(
+        "Send SMS to staff", default=False,
+        help_text="Only after DLT registration. Off: staff who chose SMS get their alerts by email.")
+    sms_test_mode = models.BooleanField(
+        "SMS test mode", default=True, help_text="Every SMS goes to the test mobile below instead of the staff member.")
+    sms_test_mobile = models.CharField("Test mobile", max_length=15, blank=True)
+    dlt_entity_id = models.CharField("DLT principal entity ID", max_length=30, blank=True,
+                                     help_text="The firm's PE ID on the DLT portal (digits).")
+    sender_id = models.CharField("Sender ID (header)", max_length=6, blank=True,
+                                 help_text="6 letters approved on DLT, e.g. NSCOCA.")
+    gateway_url = models.URLField("SMS provider's address", max_length=300, blank=True,
+                                  help_text="From the SMS provider's API page; must begin with https://")
+    gateway_method = models.CharField("How the provider takes a message", max_length=9, choices=Method.choices,
+                                      default=Method.GET)
+    gateway_params = models.TextField(
+        "Values to send", blank=True,
+        help_text="One per line, name=value, as the provider's API page shows. Use {api_key}, {mobile} (10 digits), "
+                  "{mobile91} (with 91), {message}, {template_id}, {sender_id}, {entity_id}.")
+    gateway_key_header = models.CharField(
+        "API key header", max_length=60, blank=True,
+        help_text="If the provider wants the key in a header (e.g. authorization), its name; else leave blank and "
+                  "use {api_key} in the values.")
+    success_text = models.CharField(
+        "Reply that means success", max_length=60, blank=True,
+        help_text="Optional: text the provider's reply contains when the SMS is accepted, e.g. success.")
+    send_from_hour = models.PositiveSmallIntegerField(default=9)
+    send_until_hour = models.PositiveSmallIntegerField(default=20)
+    daily_limit = models.PositiveIntegerField("SMS daily limit", default=100)
+    last_test = models.CharField(max_length=255, blank=True, editable=False)
+
+    PARAM_NAMES = ("api_key", "mobile", "mobile91", "message", "template_id", "sender_id", "entity_id")
+
+    class Meta:
+        verbose_name = "Staff alert settings"
+        verbose_name_plural = "Staff alert settings"
+
+    def __str__(self):
+        return "Staff alert settings"
+
+    @classmethod
+    def get(cls):
+        obj = cls.objects.order_by("pk").first()
+        return obj or cls.objects.create()
+
+    @staticmethod
+    def api_key():
+        return os.environ.get("OFFICE_SMS_API_KEY", "")
+
+    def params(self):
+        """[(name, value-with-placeholders)] from the 'Values to send' box."""
+        out = []
+        for line in (self.gateway_params or "").splitlines():
+            if line.strip() and "=" in line:
+                k, v = line.split("=", 1)
+                out.append((k.strip(), v.strip()))
+        return out
+
+    @property
+    def sms_ready(self):
+        if not self.sms_enabled:
+            return False, "SMS to staff is switched off"
+        if not (self.gateway_url and self.params()):
+            return False, "The SMS provider's address and values are not filled in"
+        if not self.api_key():
+            return False, "OFFICE_SMS_API_KEY is not set in config.env"
+        if not (self.sender_id and self.dlt_entity_id):
+            return False, "Sender ID and DLT entity ID are needed"
+        if self.sms_test_mode and not self.sms_test_mobile:
+            return False, "Test mode is on but there is no test mobile"
+        return True, ""
+
+    def clean(self):
+        from apps.core.india import MOBILE_RE
+
+        errors = {}
+        for f in ("send_from_hour", "send_until_hour", "morning_hour"):
+            if getattr(self, f) > 23:
+                errors[f] = "0 to 23."
+        if self.send_until_hour <= self.send_from_hour:
+            errors["send_until_hour"] = "Must be later than the start hour."
+        self.sms_test_mobile = "".join(ch for ch in self.sms_test_mobile if ch.isdigit())[-10:]
+        if self.sms_test_mobile and not MOBILE_RE.match(self.sms_test_mobile):
+            errors["sms_test_mobile"] = "Enter a 10-digit Indian mobile number."
+        self.sender_id = (self.sender_id or "").strip().upper()
+        if self.sender_id and not re.match(r"^[A-Z]{6}$", self.sender_id):
+            errors["sender_id"] = "Exactly 6 letters."
+        self.dlt_entity_id = "".join(self.dlt_entity_id.split())
+        if self.dlt_entity_id and not self.dlt_entity_id.isdigit():
+            errors["dlt_entity_id"] = "Digits only."
+        if self.gateway_url and not self.gateway_url.lower().startswith("https://"):
+            errors["gateway_url"] = "Must begin with https:// (the API key must not travel unencrypted)."
+        names = []
+        for line in (self.gateway_params or "").splitlines():
+            if line.strip() and "=" not in line:
+                errors["gateway_params"] = f"Each line is name=value: '{line.strip()[:40]}'."
+                break
+        for _, v in self.params():
+            names += re.findall(r"\{([a-zA-Z0-9_]+)\}", v)
+        bad = sorted(set(names) - set(self.PARAM_NAMES))
+        if bad and "gateway_params" not in errors:
+            errors["gateway_params"] = "Unknown: " + ", ".join("{" + b + "}" for b in bad)
+        elif self.gateway_params and "message" not in names and "gateway_params" not in errors:
+            errors["gateway_params"] = "One value must be {message}."
+        if self.sms_enabled:
+            for f in ("gateway_url", "gateway_params", "sender_id", "dlt_entity_id"):
+                if not getattr(self, f) and f not in errors:
+                    errors[f] = "Needed to send SMS."
+            if self.sms_test_mode and not self.sms_test_mobile:
+                errors["sms_test_mobile"] = "Needed while test mode is on."
+        if errors:
+            raise ValidationError(errors)

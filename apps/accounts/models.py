@@ -40,6 +40,10 @@ class User(AbstractUser):
     employee_code = models.CharField(max_length=20, unique=True, null=True, blank=True)
     designation = models.CharField(max_length=80, blank=True)
     mobile = models.CharField(max_length=15, blank=True, validators=[validate_mobile])
+    alert_channel = models.CharField(
+        "Work alerts by", max_length=5, default="EMAIL",
+        choices=[("EMAIL", "Email"), ("SMS", "SMS (email until office SMS is set up)"), ("NONE", "No alerts")],
+        help_text="New work ready, review requests, returned work and the morning work list (see Staff alerts).")
     date_of_joining = models.DateField(null=True, blank=True)
     date_of_leaving = models.DateField(null=True, blank=True)
     reports_to = models.ForeignKey(

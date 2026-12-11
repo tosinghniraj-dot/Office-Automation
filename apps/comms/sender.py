@@ -47,8 +47,12 @@ def build_email(cfg, msg_or_none, to, subject, body):
 
 def still_needed(m):
     """For reminders: is the reminder still right at the moment of sending? (reason if not)"""
+    from apps.comms.alerts import still_needed as staff_alert_needed
+    from apps.comms.render import STAFF_KINDS
     from apps.work.models import OutgoingMessage, Stage
 
+    if m.kind in STAFF_KINDS:
+        return staff_alert_needed(m)
     if m.kind not in (OutgoingMessage.Kind.REMINDER, OutgoingMessage.Kind.OVERDUE) or not m.task_id:
         return ""
     t = m.task

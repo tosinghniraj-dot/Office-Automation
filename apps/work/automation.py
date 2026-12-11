@@ -189,6 +189,12 @@ def run(today=None, force=False, backup=True, now=None):
 
         summary["daily_report"] = queue_daily_report(timezone.localtime(now))
         try:
+            from apps.comms.alerts import queue_morning_lists
+
+            summary["morning_lists"] = queue_morning_lists(now)  # before sending, so email lists go this run
+        except Exception:
+            logger.exception("Morning work lists failed")
+        try:
             summary["email"] = sender.send_queued(now)
         except Exception as exc:  # sending must never stop the rest of the automation
             logger.exception("Email sending failed")
@@ -207,6 +213,13 @@ def run(today=None, force=False, backup=True, now=None):
         except Exception as exc:
             logger.exception("WhatsApp sending failed")
             summary["whatsapp"] = {"error": str(exc)}
+        try:
+            from apps.comms import sms
+
+            summary["sms"] = sms.send_queued(now)
+        except Exception as exc:
+            logger.exception("Staff alerts failed")
+            summary["sms"] = {"error": str(exc)}
         try:
             from apps.vault.keyring import purge_old_previous
 

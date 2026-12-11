@@ -1,6 +1,6 @@
 from django import forms
 
-from apps.comms.models import MailSettings, MessageTemplate, WhatsAppSettings
+from apps.comms.models import MailSettings, MessageTemplate, StaffAlertSettings, WhatsAppSettings
 from apps.core.forms import StyledFormMixin
 
 
@@ -17,11 +17,13 @@ class MailSettingsForm(StyledFormMixin, forms.ModelForm):
 class TemplateForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = MessageTemplate
-        fields = ["subject", "body", "wa_template_name", "wa_language"]
+        fields = ["subject", "body", "wa_template_name", "wa_language", "dlt_template_id"]
         widgets = {"body": forms.Textarea(attrs={"rows": 12})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.channel != "SMS":
+            del self.fields["dlt_template_id"]
         if self.instance.channel != "WHATSAPP":
             del self.fields["wa_template_name"], self.fields["wa_language"]
         else:
@@ -76,3 +78,17 @@ class RecordEmailForm(StyledFormMixin, forms.Form):
             except ValueError as exc:
                 raise forms.ValidationError(str(exc))
         return key
+
+
+class StaffAlertSettingsForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = StaffAlertSettings
+        fields = ["work_ready", "review_request", "returned", "morning_list", "morning_hour",
+                  "sms_enabled", "sms_test_mode", "sms_test_mobile", "dlt_entity_id", "sender_id",
+                  "gateway_url", "gateway_method", "gateway_params", "gateway_key_header", "success_text",
+                  "send_from_hour", "send_until_hour", "daily_limit"]
+        widgets = {"gateway_params": forms.Textarea(attrs={"rows": 6, "class": "mono"})}
+
+
+class TestSmsForm(StyledFormMixin, forms.Form):
+    to = forms.CharField(label="Send a test SMS to (10-digit mobile)", max_length=15)

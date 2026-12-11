@@ -18,6 +18,12 @@ from apps.work.models import InOutEntry, OutgoingMessage, Stage, Task, TaskEvent
 from apps.work.timefmt import hm
 
 
+def _alerts():
+    from apps.comms import alerts
+
+    return alerts
+
+
 class WorkflowError(Exception):
     """A stage change that is not allowed; the message is shown to the user."""
 
@@ -55,6 +61,7 @@ def mark_received(task, user, note="Data received"):
     _cancel_reminders(task, "Data received")
     if not task.assigned_to_id:
         allocate(task, user)
+    _alerts().work_ready(task, user)
 
 
 def start(task, user):
@@ -78,6 +85,7 @@ def send_for_review(task, user, note=""):
     if not can_work_on(user, task):
         raise WorkflowError("You are not working on this task.")
     set_stage(task, Stage.REVIEW, user, f"Sent for review{': ' + note if note else ''}", sent_for_review_at=timezone.now())
+    _alerts().review_requested(task, user)
 
 
 def return_for_rework(task, user, note):
@@ -88,6 +96,7 @@ def return_for_rework(task, user, note):
     if not note.strip():
         raise WorkflowError("Write what needs to be corrected.")
     set_stage(task, Stage.IN_PROGRESS, user, f"Returned for correction: {note}")
+    _alerts().returned(task, user, note)
 
 
 @transaction.atomic

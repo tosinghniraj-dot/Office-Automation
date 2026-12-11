@@ -21,6 +21,13 @@ PLACEHOLDERS = {
     "work_list": "Work the received document is for (acknowledgement)",
     "staff_name": "Staff member allocated",
     "stage": "Present stage of the task",
+    "recipient": "Staff alerts: the staff member receiving it",
+    "note": "Staff alerts: the reviewer's note (returned work)",
+    "due_today": "Morning list: number due today",
+    "overdue_count": "Morning list: number overdue",
+    "review_count": "Morning list: number waiting for your review",
+    "open_count": "Morning list: all your open work",
+    "day_list": "Morning list: the work, one per line (email)",
     "firm_name": "Firm name",
     "firm_signature": "Regards + firm name + description",
 }
@@ -56,8 +63,42 @@ DEFAULTS = {
         "{service} – {period} of {client_name} ({file_no}) was due on {due_date} and is still '{stage}'.\n"
         "Allocated to: {staff_name}."),
 }
+DEFAULTS.update({
+    ("ST_WORK", "EMAIL"): (
+        "Work ready: {client_name} – {service} {period}",
+        "Dear {recipient},\n\n{service} – {period} of {client_name} ({file_no}) is ready for you to start.\n"
+        "Due date: {due_date} ({days_left}).\n\nOpen My work in the office app.\n\n– {firm_name}"),
+    ("ST_WORK", "SMS"): (
+        "", "Dear {recipient}, work ready: {client_name} {service} {period}, due {due_date}. Please start. "
+            "- {firm_name}"),
+    ("ST_REVIEW", "EMAIL"): (
+        "Review requested: {client_name} – {service} {period}",
+        "Dear {recipient},\n\n{staff_name} has sent {service} – {period} of {client_name} ({file_no}) for "
+        "your review.\nDue date: {due_date} ({days_left}).\n\n– {firm_name}"),
+    ("ST_REVIEW", "SMS"): (
+        "", "Dear {recipient}, review requested: {client_name} {service} {period}, due {due_date}. "
+            "- {firm_name}"),
+    ("ST_RETURN", "EMAIL"): (
+        "Returned for correction: {client_name} – {service} {period}",
+        "Dear {recipient},\n\n{service} – {period} of {client_name} ({file_no}) has been returned for "
+        "correction:\n{note}\n\nDue date: {due_date} ({days_left}).\n\n– {firm_name}"),
+    ("ST_RETURN", "SMS"): (
+        "", "Dear {recipient}, returned for correction: {client_name} {service} {period}. See the note in the "
+            "app. - {firm_name}"),
+    ("ST_DAY", "EMAIL"): (
+        "Your work today: {due_today} due, {overdue_count} overdue",
+        "Dear {recipient},\n\nDue today: {due_today}   Overdue: {overdue_count}   For your review: "
+        "{review_count}   All open: {open_count}\n\n{day_list}\n\n– {firm_name}"),
+    ("ST_DAY", "SMS"): (
+        "", "Dear {recipient}, today: {due_today} due, {overdue_count} overdue, {review_count} for review, "
+            "{open_count} open. - {firm_name}"),
+})
+STAFF_KINDS = ("ST_WORK", "ST_REVIEW", "ST_RETURN", "ST_DAY")
+
 KIND_LABELS = {"REMINDER": "Data reminder", "OVERDUE": "Overdue reminder", "ACK": "Acknowledgement of data received",
-               "ESCALATION": "Escalation to Partner (internal)"}
+               "ESCALATION": "Escalation to Partner (internal)", "ST_WORK": "Staff alert: work ready",
+               "ST_REVIEW": "Staff alert: review requested", "ST_RETURN": "Staff alert: returned for correction",
+               "ST_DAY": "Staff alert: morning work list"}
 
 
 def unknown_placeholders(text):
@@ -119,6 +160,11 @@ def initial_status(channel, to, kind=None, client=None):
         return OutgoingMessage.Status.QUEUED
     if channel == OutgoingMessage.Channel.WHATSAPP and can_go_automatically(kind, to, client):
         return OutgoingMessage.Status.QUEUED
+    if channel == OutgoingMessage.Channel.SMS and to:
+        from apps.comms.models import StaffAlertSettings
+
+        if StaffAlertSettings.get().sms_ready[0]:
+            return OutgoingMessage.Status.QUEUED
     return OutgoingMessage.Status.HELD
 
 
@@ -131,8 +177,8 @@ def queue_message(dedupe_key, kind, channel, to, ctx, **fields):
     if client is None and fields.get("task") is not None:
         client = fields["task"].client
     # WhatsApp keeps the values, so the approved Meta template can be filled in when it is sent
-    params = ({k: str(v) for k, v in ctx.items() if k in PLACEHOLDERS}
-              if channel == OutgoingMessage.Channel.WHATSAPP else {})
+    params = fields.pop("params", None) or (
+        {k: str(v) for k, v in ctx.items() if k in PLACEHOLDERS} if channel == OutgoingMessage.Channel.WHATSAPP else {})
     _, created = OutgoingMessage.objects.get_or_create(
         dedupe_key=dedupe_key[:120],
         defaults=dict(kind=kind, channel=channel, to=to or "", subject=subject or KIND_LABELS.get(kind, kind),

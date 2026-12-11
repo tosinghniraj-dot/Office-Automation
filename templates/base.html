@@ -66,14 +66,15 @@
     <a href="{% url 'comms:settings' %}" class="rs-nav {% nav_active 'comms:settings' %}"><i class="bi bi-envelope-at"></i><span>Mail settings</span></a>
     <a href="{% url 'billing:settings' %}" class="rs-nav {% nav_active 'billing:settings' %}"><i class="bi bi-receipt-cutoff"></i><span>Billing settings</span></a>
     <a href="{% url 'comms:whatsapp' %}" class="rs-nav {% nav_active 'comms:whatsapp' %}"><i class="bi bi-whatsapp"></i><span>WhatsApp settings</span></a>
+    <a href="{% url 'comms:staff_alerts' %}" class="rs-nav {% nav_active 'comms:staff_alerts' %}"><i class="bi bi-bell"></i><span>Staff alerts</span></a>
     <a href="{% url 'activity_log' %}" class="rs-nav {% nav_active 'activity_log' %}"><i class="bi bi-journal-text"></i><span>Audit trail</span></a>
     {% endif %}
     <a href="{% url 'connect' %}" class="rs-nav {% nav_active 'connect' %}"><i class="bi bi-qr-code"></i><span>Connect devices</span></a>
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 5 — MyTask history &amp; Tally</div>
-        <div class="d">Past work imported from MyTask onto each client's page; invoices and receipts exported to Tally as XML.</div>
+        <div class="t">Phase 3.7 — Staff alerts</div>
+        <div class="d">Work ready, review requests, returned work and a morning work list — by email, or SMS after DLT.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>

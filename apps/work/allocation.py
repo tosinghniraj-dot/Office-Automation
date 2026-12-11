@@ -105,7 +105,18 @@ def _event(task, user, text, from_stage="", to_stage=""):
 
 
 def allocate(task, actor=None, override_user=None, reason="", today=None):
-    """Allocate a task. Returns the chosen user (or None). Locked tasks are left alone unless overridden."""
+    """Allocate a task. Returns the chosen user (or None). Locked tasks are left alone unless overridden.
+    When a person does it (actor given) and the work is ready to start, the new assignee gets a staff alert."""
+    before = task.assigned_to_id
+    chosen = _allocate(task, actor, override_user, reason, today)
+    if actor is not None and chosen is not None and chosen.pk != before and task.stage != Stage.WAITING:
+        from apps.comms.alerts import work_ready
+
+        work_ready(task, actor)
+    return chosen
+
+
+def _allocate(task, actor, override_user, reason, today):
     if override_user is not None:
         task.assigned_to = override_user
         task.allocation_locked = True

@@ -214,6 +214,10 @@ class OutgoingMessage(models.Model):
         ACK = "ACK", "Acknowledgement"
         STAFF = "STAFF", "Staff update"
         REPORT = "REPORT", "Daily report"
+        ST_WORK = "ST_WORK", "Staff: work ready"
+        ST_REVIEW = "ST_REVIEW", "Staff: review request"
+        ST_RETURN = "ST_RETURN", "Staff: returned for correction"
+        ST_DAY = "ST_DAY", "Staff: morning work list"
 
     class Status(models.TextChoices):
         HELD = "HELD", "To send by hand"

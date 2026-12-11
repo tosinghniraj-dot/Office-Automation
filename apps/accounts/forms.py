@@ -6,7 +6,7 @@ from apps.accounts.models import User
 from apps.core.forms import StyledFormMixin
 
 STAFF_FIELDS = [
-    "first_name", "last_name", "username", "email", "mobile", "role", "designation", "employee_code",
+    "first_name", "last_name", "username", "email", "mobile", "alert_channel", "role", "designation", "employee_code",
     "reports_to", "date_of_joining", "level", "skills", "min_daily_hours", "cost_rate_per_hour",
 ]
 
@@ -15,7 +15,12 @@ class LoginForm(AuthenticationForm):
     remember = forms.BooleanField(required=False)
 
 
-class StaffCreateForm(StyledFormMixin, forms.ModelForm):
+class AlertChannelDefault:
+    def clean_alert_channel(self):
+        return self.cleaned_data.get("alert_channel") or "EMAIL"
+
+
+class StaffCreateForm(AlertChannelDefault, StyledFormMixin, forms.ModelForm):
     password1 = forms.CharField(label="Password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
     password2 = forms.CharField(label="Repeat password", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
@@ -27,6 +32,7 @@ class StaffCreateForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
+        self.fields["alert_channel"].required = False
         self.fields["reports_to"].queryset = User.objects.filter(is_active=True)
         self.fields["employee_code"].required = False
 
@@ -55,7 +61,7 @@ class StaffCreateForm(StyledFormMixin, forms.ModelForm):
         return user
 
 
-class StaffUpdateForm(StyledFormMixin, forms.ModelForm):
+class StaffUpdateForm(AlertChannelDefault, StyledFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = STAFF_FIELDS + ["is_active", "date_of_leaving"]
@@ -65,6 +71,7 @@ class StaffUpdateForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
+        self.fields["alert_channel"].required = False
         self.fields["reports_to"].queryset = User.objects.filter(is_active=True).exclude(pk=self.instance.pk)
 
     def clean_employee_code(self):

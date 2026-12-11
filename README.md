@@ -11,10 +11,10 @@ The firm's own web application for running the CA office: clients, compliance du
 | **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
 | 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
 | 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
-| 3.7 – Later | SMS to staff (after DLT) | On hold |
+| **3.7 – Staff alerts** | Alerts to staff about their own work — work ready, review requested, returned for correction, morning work list — by email now and by SMS once DLT registration is done (any Indian SMS provider; DLT text and template ID per alert; test mode, hours, limit) | **This release** |
 | 4 – Revenue | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | Done |
 | 4.5 – Credential vault | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | Done |
-| **5 – Integration** | Work history imported from MyTask (any Excel / CSV layout, columns recognised and correctable, undo per batch) on each client's page; invoices and receipts exported to Tally as Sales / Receipt vouchers, bill-wise, with client ledger masters | **This release** |
+| 5 – Integration | Work history imported from MyTask (any Excel / CSV layout, columns recognised and correctable, undo per batch) on each client's page; invoices and receipts exported to Tally as Sales / Receipt vouchers, bill-wise, with client ledger masters | Done |
 
 ## Office decisions built in
 
@@ -28,6 +28,23 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 3.7 adds (staff alerts)
+
+* **Four alerts** (*Setup → Staff alerts*, Partner): *work ready* (a person recorded the data in the In-Out register
+  or client mail, or moved the work to you), *review requested* (to the reviewer), *returned for correction* (with
+  the reviewer's note) and the *morning work list* (due today, overdue, for review, open — not on Sundays or leave).
+  Tasks created by the automation do not alert one by one; the morning list covers them.
+* **Each staff member chooses** on the Staff master: *Email*, *SMS* or *No alerts*. Nothing for staff waits in the
+  Outbox: an alert is created only when it can go (email on, or SMS set up).
+* **SMS only to staff, only after DLT** (TRAI TCCCPR, 2018). For each alert the template page shows the exact text
+  to register (each value as `{#var#}`, firm name written in); enter the approved DLT template ID and that alert goes
+  by SMS — change the wording and the ID is removed until the new text is approved. Values are cut to 30 characters.
+* **Any Indian SMS provider**: enter its API address, GET / POST, and the value names from its API page using
+  `{api_key}`, `{mobile}`, `{mobile91}`, `{message}`, `{template_id}`, `{sender_id}`, `{entity_id}`. The key goes in
+  `config.env` as `OFFICE_SMS_API_KEY=...` (never the database). HTTPS addresses only. Test mode, sending hours
+  (9–20), daily limit, retries for network failures, a refusal marked *Failed* with the provider's reply.
+* An alert that is no longer right when it is due to go (work completed or moved to someone else) is cancelled.
 
 ## What Phase 5 adds (MyTask history and Tally export)
 

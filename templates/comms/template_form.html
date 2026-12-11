@@ -4,7 +4,7 @@
 <div class="rs-page-head">
   <div>
     <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / <a href="{% url 'comms:templates' %}">Message templates</a> / {{ label }}</div>
-    <h1>{{ label }} — {% if is_email %}Email{% else %}WhatsApp{% endif %}</h1>
+    <h1>{{ label }} — {{ channel_label }}</h1>
     <div class="sub">Words in curly brackets are filled in for each client. Keep WhatsApp messages short.</div>
   </div>
 </div>
@@ -23,6 +23,11 @@
       </div>
       <p class="small text-muted mt-2 mb-0">Enter the name only after Meta has approved <b>exactly</b> the text shown under "Text to submit to Meta". If you later change the wording, the link is removed automatically until the new text is approved.</p>
       {% endif %}
+      {% if is_sms %}
+      <div class="rs-section-title mt-4">DLT registration</div>
+      <div class="row g-3">{% with field=form.dlt_template_id %}{% include "includes/_field.html" %}{% endwith %}</div>
+      <p class="small text-muted mt-2 mb-0">Enter the ID only after the DLT portal has approved <b>exactly</b> the text shown under "Text to register on DLT". Changing the wording later removes the ID until the new text is approved.</p>
+      {% endif %}
       <div class="d-flex flex-wrap gap-2 border-top pt-3 mt-3">
         <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
         <button class="btn btn-light" name="preview" value="1" formaction="?preview=1"><i class="bi bi-eye me-1"></i>Preview</button>
@@ -37,6 +42,15 @@
       {% if is_email %}<div class="small"><b>{{ preview_subject }}</b></div>{% endif %}
       <pre class="rs-msg">{{ preview_body }}</pre>
     </section>
+    {% if is_sms %}
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Text to register on DLT {% if dlt_id %}<span class="rs-chip chip-green ms-1">ID {{ dlt_id }}</span>{% else %}<span class="rs-chip chip-grey ms-1">not linked</span>{% endif %}</h2>
+      {% if dlt_problem %}<div class="alert alert-warning py-2 small">{{ dlt_problem }}</div>{% endif %}
+      <p class="mb-1">On the DLT portal (through your SMS provider): content template, type <b>Service Implicit</b>, your sender ID, then paste:</p>
+      <pre class="rs-msg">{{ dlt_text }}</pre>
+      <p class="text-muted mt-2 mb-0">Each <span class="mono">{#var#}</span> is filled in with up to 30 characters on one line.</p>
+    </section>
+    {% endif %}
     {% if not is_email and wa_capable %}
     <section class="rs-card rs-card-pad small">
       <h2 class="rs-card-title">Text to submit to Meta {% if linked_name %}<span class="rs-chip chip-green ms-1">linked: {{ linked_name }}</span>{% else %}<span class="rs-chip chip-grey ms-1">not linked</span>{% endif %}</h2>

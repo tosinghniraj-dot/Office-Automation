@@ -18,5 +18,7 @@ urlpatterns = [
     path("whatsapp/release/", views.whatsapp_release, name="whatsapp_release"),
     path("whatsapp/replies/", views.whatsapp_replies, name="whatsapp_replies"),
     path("whatsapp/replies/<int:pk>/handled/", views.whatsapp_reply_handled, name="whatsapp_reply_handled"),
+    path("staff-alerts/", views.staff_alerts, name="staff_alerts"),
+    path("staff-alerts/test/", views.staff_alerts_test, name="staff_alerts_test"),
     path("whatsapp/webhook/", views.whatsapp_webhook, name="whatsapp_webhook"),
 ]

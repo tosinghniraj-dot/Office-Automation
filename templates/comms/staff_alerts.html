@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Staff alerts{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'dashboard' %}">Dashboard</a> / Staff alerts</div>
+    <h1>Staff alerts</h1>
+    <div class="sub">Short alerts to staff about their own work — by email now, by SMS once DLT registration is done. SMS is never used for clients.</div>
+  </div>
+</div>
+
+<div class="rs-card rs-verdict mb-3">
+  <span class="ic ic-{% if sms_ok %}{% if cfg.sms_test_mode %}amber{% else %}green{% endif %}{% elif mail_on %}blue{% else %}grey{% endif %}"><i class="bi bi-bell"></i></span>
+  <div>
+    {% if sms_ok and cfg.sms_test_mode %}<div class="eyebrow" style="color: var(--rs-amber-dark)">SMS — TEST MODE</div><div class="small">Every staff SMS goes to <b>{{ cfg.sms_test_mobile }}</b>. Email alerts go as usual.</div>
+    {% elif sms_ok %}<div class="eyebrow" style="color: var(--rs-green-dark)">Alerts by email and SMS</div><div class="small">SMS between {{ cfg.send_from_hour }}:00 and {{ cfg.send_until_hour }}:00, at most {{ cfg.daily_limit }} a day, for alerts whose DLT template ID is entered.</div>
+    {% elif mail_on %}<div class="eyebrow">Alerts by email</div><div class="small">{{ sms_why }} — staff who chose SMS get their alerts by email.</div>
+    {% else %}<div class="eyebrow">No alerts are going out</div><div class="small">Email sending is off (Mail settings) and {{ sms_why|lower }}. Staff still see all their work under My work.</div>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8 d-flex flex-column gap-3">
+    <form method="post" class="rs-card rs-card-pad" novalidate>{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="rs-section-title">Which alerts</div>
+      <div class="row g-3 mb-4">{% for name in "work_ready review_request returned morning_list morning_hour"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="rs-section-title">SMS to staff (after DLT registration)</div>
+      <div class="row g-3 mb-2">{% for name in "sms_enabled sms_test_mode sms_test_mobile dlt_entity_id sender_id"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="rs-section-title mt-3">SMS provider</div>
+      <div class="row g-3 mb-2">{% for name in "gateway_url gateway_method gateway_params gateway_key_header success_text"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <p class="small mb-4">API key: {% if has_key %}<span class="rs-chip chip-green">set in config.env</span>{% else %}<span class="rs-chip chip-amber">not set</span>{% endif %} — add <span class="mono">OFFICE_SMS_API_KEY=...</span> to config.env and run restart.bat; never stored in the database.</p>
+      <div class="rs-section-title">Limits</div>
+      <div class="row g-3 mb-2">{% for name in "send_from_hour send_until_hour daily_limit"|make_list_words %}{% with field=form|field:name %}{% include "includes/_field.html" %}{% endwith %}{% endfor %}</div>
+      <div class="border-top pt-3 mt-3"><button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save staff alert settings</button></div>
+    </form>
+
+    <section class="rs-card overflow-hidden">
+      <div class="rs-card-pad pb-2"><h2 class="rs-card-title mb-0">SMS wording and DLT template IDs</h2></div>
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th class="ps-4">Alert</th><th>DLT template</th><th class="pe-4"></th></tr></thead>
+        <tbody>{% for k in kinds %}
+          <tr><td class="ps-4">{{ k.label }}</td>
+            <td>{% if k.dlt_id %}<span class="rs-chip chip-green mono">{{ k.dlt_id }}</span>{% else %}<span class="rs-chip chip-grey">Not linked — goes by email</span>{% endif %}</td>
+            <td class="pe-4 text-end"><a class="btn btn-sm btn-light" href="{% url 'comms:template_edit' k.kind 'SMS' %}">Wording &amp; DLT text</a></td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Staff choices</h2>
+      <p class="mb-1">Email: <b>{{ by_channel.EMAIL }}</b> · SMS: <b>{{ by_channel.SMS }}</b> · No alerts: <b>{{ by_channel.NONE }}</b></p>
+      {% if no_email %}<div class="rs-chip chip-amber mb-1">{{ no_email }} without an email address</div>{% endif %}
+      {% if sms_no_mobile %}<div class="rs-chip chip-amber mb-1">{{ sms_no_mobile }} chose SMS but have no mobile</div>{% endif %}
+      <p class="text-muted mb-0">Each person's choice is on the Staff master ("Work alerts by").</p>
+    </section>
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Test SMS</h2>
+      <form method="post" action="{% url 'comms:staff_alerts_test' %}">{% csrf_token %}
+        {% for field in test_form %}<label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endfor %}
+        <button class="btn btn-light w-100 mt-2"><i class="bi bi-phone me-1"></i>Send the morning-list SMS with sample values</button></form>
+      {% if cfg.last_test %}<div class="small text-muted mt-2">{{ cfg.last_test }}</div>{% endif %}
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Setting up SMS (one time)</h2>
+      <ol class="ps-3 mb-0">
+        <li>Choose an SMS provider that offers DLT-route transactional SMS and an HTTP API.</li>
+        <li>Register the firm on a DLT portal as a <b>principal entity</b> (PAN, GST / registration proof, authorisation letter); note the <b>PE ID</b>.</li>
+        <li>Register a 6-letter <b>sender ID</b> (header), e.g. NSCOCA.</li>
+        <li>For each alert above, open "Wording &amp; DLT text", register that exact text as a <b>Service Implicit</b> template, and enter the approved template ID.</li>
+        <li>Copy the provider's API address and value names here; put the API key in config.env as <span class="mono">OFFICE_SMS_API_KEY</span>.</li>
+        <li>Tick <i>Send SMS to staff</i> with <i>Test mode</i> on, save, send a test; then switch test mode off.</li>
+      </ol>
+    </section>
+  </div>
+</div>
+{% endblock %}

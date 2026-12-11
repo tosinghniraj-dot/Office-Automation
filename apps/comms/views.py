@@ -12,10 +12,11 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from apps.comms import mailreader, sender, whatsapp
-from apps.comms.forms import (MailSettingsForm, RecordEmailForm, TemplateForm, TestEmailForm, TestWhatsAppForm,
-                              WhatsAppSettingsForm)
-from apps.comms.models import InboundEmail, MailSettings, MessageTemplate, WhatsAppInbound, WhatsAppSettings
+from apps.comms import alerts, mailreader, sender, sms, whatsapp
+from apps.comms.forms import (MailSettingsForm, RecordEmailForm, StaffAlertSettingsForm, TemplateForm, TestEmailForm,
+                              TestSmsForm, TestWhatsAppForm, WhatsAppSettingsForm)
+from apps.comms.models import (InboundEmail, MailSettings, MessageTemplate, StaffAlertSettings, WhatsAppInbound,
+                               WhatsAppSettings)
 from apps.comms.render import DEFAULTS, KIND_LABELS, PLACEHOLDERS, fill, firm_context
 from apps.core import audit
 from apps.core.models import ActivityLog
@@ -102,7 +103,7 @@ def template_list(request):
         tpl = MessageTemplate.objects.filter(kind=kind, channel=channel).first()
         rows.append({"kind": kind, "channel": channel, "label": KIND_LABELS.get(kind, kind),
                      "custom": tpl is not None, "subject": tpl.subject if tpl else subj,
-                     "wa_name": tpl.wa_template_name if tpl else ""})
+                     "wa_name": tpl.wa_template_name if tpl else "", "dlt_id": tpl.dlt_template_id if tpl else ""})
     return render(request, "comms/template_list.html", {"rows": rows})
 
 
@@ -112,7 +113,9 @@ SAMPLE = {
     "documents": "  • Sales register / sales invoices\n  • Purchase register / purchase invoices",
     "document": "Sales register / sales invoices", "received_on": "04-12-2026 11:30 (WhatsApp)",
     "work_list": "  • GSTR-1 (monthly) – Nov 2026\n  • GSTR-3B (monthly) – Nov 2026",
-    "staff_name": "Rahul", "stage": "Waiting for client data",
+    "staff_name": "Rahul", "stage": "Waiting for client data", "recipient": "Anita",
+    "note": "Reconcile ITC with GSTR-2B before filing", "due_today": "2", "overdue_count": "1", "review_count": "3",
+    "open_count": "11", "day_list": "  • 20-12 GSTR-3B (monthly) – Nov 2026 – Demo Steel Traders (In progress)",
 }
 
 
@@ -131,7 +134,7 @@ def template_edit(request, kind, channel):
         return redirect("comms:templates")
     instance = tpl or MessageTemplate(kind=kind, channel=channel, subject=default_subject, body=default_body)
     # read before the form copies the posted values into the instance
-    old_body, old_name = instance.body, instance.wa_template_name
+    old_body, old_name, old_dlt = instance.body, instance.wa_template_name, instance.dlt_template_id
     form = TemplateForm(request.POST or None, instance=instance)
     previewing = request.method == "POST" and request.GET.get("preview")
     if previewing:
@@ -143,6 +146,12 @@ def template_edit(request, kind, channel):
         if unlinked:
             # the approved Meta template no longer matches this wording: never send a different text than shown
             obj.wa_template_name = ""
+        dlt_unlinked = (channel == "SMS" and old_dlt and obj.dlt_template_id == old_dlt
+                        and sms.dlt_text(obj.body) != sms.dlt_text(old_body))
+        if dlt_unlinked:
+            obj.dlt_template_id = ""  # an SMS whose text differs from the registered one would be rejected
+            messages.warning(request, f"The wording changed, so it no longer matches DLT template {old_dlt}. This "
+                                      f"alert goes by email until the new text is approved and its ID entered.")
         changes = audit.form_changes(form)
         obj.save()
         audit.log(request.user, ActivityLog.Action.UPDATE if tpl else ActivityLog.Action.CREATE, obj, changes)
@@ -151,9 +160,11 @@ def template_edit(request, kind, channel):
             messages.warning(request, f"The wording changed, so it no longer matches the Meta template "
                                       f"'{old_name}'. Automatic WhatsApp for this message is paused (click-to-send) "
                                       f"until the new text below is approved by Meta and its name entered here.")
-        return redirect("comms:template_edit", kind=kind, channel=channel) if channel == "WHATSAPP" \
+        return redirect("comms:template_edit", kind=kind, channel=channel) if channel in ("WHATSAPP", "SMS") \
             else redirect("comms:templates")
     ctx = {**firm_context(), **SAMPLE}
+    if channel == "SMS":
+        ctx = {k: (v if k in sms.FIRM_LEVEL else sms.sms_value(v)) for k, v in ctx.items()}
     preview_subject = fill(form["subject"].value() or "", ctx)
     preview_body = fill(form["body"].value() or "", ctx)
     meta_text, meta_params = whatsapp.meta_template(form["body"].value() or "")
@@ -164,6 +175,10 @@ def template_edit(request, kind, channel):
         "meta_text": meta_text, "meta_params": [(i + 1, n, whatsapp.param_value(SAMPLE.get(n, ""))) for i, n in enumerate(meta_params)],
         "meta_problem": whatsapp.meta_problems(form["body"].value() or ""),
         "linked_name": tpl.wa_template_name if tpl else "",
+        "is_sms": channel == "SMS", "channel_label": dict(MessageTemplate.Channel.choices).get(channel, channel),
+        "dlt_text": sms.dlt_text(form["body"].value() or "") if channel == "SMS" else "",
+        "dlt_problem": sms.dlt_problems(form["body"].value() or "") if channel == "SMS" else "",
+        "dlt_id": tpl.dlt_template_id if tpl else "",
     })
 
 
@@ -335,3 +350,48 @@ def client_mail_file(request, pk, index):
     audit.log(request.user, ActivityLog.Action.OTHER, inbound, note=f"Opened attachment {path.name}"[:255])
     # always as a download, never shown inside the app's pages
     return FileResponse(path.open("rb"), as_attachment=True, filename=inbound.attachments[index]["name"])
+
+
+# ── Staff alerts (Phase 3.7) ──
+
+def staff_alerts(request):
+    _need_partner(request.user)
+    cfg = StaffAlertSettings.get()
+    form = StaffAlertSettingsForm(request.POST or None, instance=cfg)
+    if request.method == "POST" and form.is_valid():
+        changes = audit.form_changes(form)
+        form.save()
+        audit.log(request.user, ActivityLog.Action.UPDATE, cfg, changes)
+        messages.success(request, "Staff alert settings saved.")
+        return redirect("comms:staff_alerts")
+    from apps.accounts.models import User
+
+    ok, why = cfg.sms_ready
+    staff = User.objects.filter(is_active=True)
+    kinds = []
+    for kind in ("ST_WORK", "ST_REVIEW", "ST_RETURN", "ST_DAY"):
+        tpl = MessageTemplate.objects.filter(kind=kind, channel="SMS").first()
+        kinds.append({"kind": kind, "label": alerts_label(kind), "dlt_id": tpl.dlt_template_id if tpl else ""})
+    return render(request, "comms/staff_alerts.html", {
+        "form": form, "cfg": cfg, "sms_ok": ok, "sms_why": why, "has_key": bool(cfg.api_key()),
+        "mail_on": MailSettings.get().enabled, "kinds": kinds,
+        "by_channel": {c: staff.filter(alert_channel=c).count() for c in ("EMAIL", "SMS", "NONE")},
+        "no_email": staff.exclude(alert_channel="NONE").filter(email="").count(),
+        "sms_no_mobile": staff.filter(alert_channel="SMS", mobile="").count(),
+        "test_form": TestSmsForm(initial={"to": cfg.sms_test_mobile}),
+    })
+
+
+def alerts_label(kind):
+    return KIND_LABELS.get(kind, kind).replace("Staff alert: ", "").capitalize()
+
+
+@require_POST
+def staff_alerts_test(request):
+    _need_partner(request.user)
+    form = TestSmsForm(request.POST)
+    if form.is_valid():
+        ok, text = sms.send_test(form.cleaned_data["to"])
+        (messages.success if ok else messages.error)(request, text)
+        audit.log(request.user, ActivityLog.Action.OTHER, model="Staff alert settings", note=text[:255])
+    return redirect("comms:staff_alerts")
