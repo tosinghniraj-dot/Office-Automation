@@ -116,6 +116,8 @@ SAMPLE = {
     "staff_name": "Rahul", "stage": "Waiting for client data", "recipient": "Anita",
     "note": "Reconcile ITC with GSTR-2B before filing", "due_today": "2", "overdue_count": "1", "review_count": "3",
     "open_count": "11", "day_list": "  • 20-12 GSTR-3B (monthly) – Nov 2026 – Demo Steel Traders (In progress)",
+    "notice_title": "Excess ITC claimed in GSTR-3B", "notice_ref": "DRC-01 ZD0911260123456 dated 01-12-2026",
+    "authority": "State Tax Officer, Ward 12", "deadline": "Reply", "hearing_on": "15-12-2026 11:00 (In person)",
 }
 
 
@@ -369,7 +371,9 @@ def staff_alerts(request):
     ok, why = cfg.sms_ready
     staff = User.objects.filter(is_active=True)
     kinds = []
-    for kind in ("ST_WORK", "ST_REVIEW", "ST_RETURN", "ST_DAY"):
+    from apps.comms.render import STAFF_KINDS
+
+    for kind in STAFF_KINDS:
         tpl = MessageTemplate.objects.filter(kind=kind, channel="SMS").first()
         kinds.append({"kind": kind, "label": alerts_label(kind), "dlt_id": tpl.dlt_template_id if tpl else ""})
     return render(request, "comms/staff_alerts.html", {

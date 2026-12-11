@@ -195,6 +195,12 @@ def run(today=None, force=False, backup=True, now=None):
         except Exception:
             logger.exception("Morning work lists failed")
         try:
+            from apps.notices.reminders import queue_notice_alerts
+
+            summary["notice_alerts"] = queue_notice_alerts(now)
+        except Exception:
+            logger.exception("Notice alerts failed")
+        try:
             summary["email"] = sender.send_queued(now)
         except Exception as exc:  # sending must never stop the rest of the automation
             logger.exception("Email sending failed")

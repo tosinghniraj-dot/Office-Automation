@@ -49,6 +49,9 @@ def shell(request):
                 from apps.billing.models import Invoice
 
                 nav["drafts"] = Invoice.objects.filter(status=Invoice.Status.DRAFT).count()
+            from apps.notices.actions import upcoming
+
+            nav["notices_due"] = len(upcoming(user, days=3))
             from apps.vault.access import clients_for
             from apps.vault.models import Credential
 

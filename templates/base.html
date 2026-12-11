@@ -27,6 +27,7 @@
     <a href="{% url 'work:my' %}" class="rs-nav {% nav_active 'work:my' %}"><i class="bi bi-kanban"></i><span>My work</span>{% if nav.my_open %}<span class="rs-count">{{ nav.my_open }}</span>{% endif %}</a>
     <a href="{% url 'work:tasks' %}" class="rs-nav {% nav_active 'work:tasks' 'work:task' 'work:task_create' %}"><i class="bi bi-list-check"></i><span>All tasks</span></a>
     <a href="{% url 'work:inout' %}" class="rs-nav {% nav_active 'work:inout' %}"><i class="bi bi-arrow-left-right"></i><span>In-Out register</span></a>
+    <a href="{% url 'notices:list' %}" class="rs-nav {% nav_active 'notices:' %}"><i class="bi bi-bank"></i><span>Notices &amp; litigation</span>{% if nav.notices_due %}<span class="rs-count">{{ nav.notices_due }}</span>{% endif %}</a>
     <a href="{% url 'work:timesheet' %}" class="rs-nav {% nav_active 'work:timesheet' 'work:time_' %}"><i class="bi bi-stopwatch"></i><span>Timesheet</span></a>
     <a href="{% url 'compliance:calendar' %}" class="rs-nav {% nav_active 'compliance:calendar' %}"><i class="bi bi-calendar-check"></i><span>Compliance calendar</span></a>
     <a href="{% url 'clients:dsc_register' %}" class="rs-nav {% nav_active 'clients:dsc_register' %}"><i class="bi bi-usb-drive"></i><span>DSC register</span>{% if nav.dsc_alerts %}<span class="rs-count">{{ nav.dsc_alerts }}</span>{% endif %}</a>
@@ -73,8 +74,8 @@
 
     <div class="rs-help">
       <div class="rs-help-card">
-        <div class="t">Phase 3.7 — Staff alerts</div>
-        <div class="d">Work ready, review requests, returned work and a morning work list — by email, or SMS after DLT.</div>
+        <div class="t">Phase 6 — Notices &amp; litigation</div>
+        <div class="d">Every notice with its deadline, reply, hearings, order and appeal — and alerts before each date.</div>
       </div>
       <div class="rs-version">v {{ app_version }}</div>
     </div>

@@ -218,6 +218,9 @@ class OutgoingMessage(models.Model):
         ST_REVIEW = "ST_REVIEW", "Staff: review request"
         ST_RETURN = "ST_RETURN", "Staff: returned for correction"
         ST_DAY = "ST_DAY", "Staff: morning work list"
+        ST_NOTICE = "ST_NOTICE", "Staff: notice deadline"
+        ST_HEARING = "ST_HEARING", "Staff: notice hearing"
+        NT_DOCS = "NT_DOCS", "Notice: documents from client"
 
     class Status(models.TextChoices):
         HELD = "HELD", "To send by hand"

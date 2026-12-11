@@ -91,6 +91,12 @@ def client_export(request):
     return resp
 
 
+def _client_notices(user, client):
+    from apps.notices.actions import visible_to
+
+    return list(visible_to(user, client.notices.select_related("assigned_to")).order_by("-received_on")[:50])
+
+
 class ClientDetail(DetailView):
     model = Client
     template_name = "clients/client_detail.html"
@@ -116,6 +122,7 @@ class ClientDetail(DetailView):
                 Q(model="Client", object_id=str(c.pk)) | Q(object_repr__contains=f"({c.file_no})")
             )[:10],
             tab=self.request.GET.get("tab", "overview"),
+            notices=_client_notices(self.request.user, c),
             today=today,
             custom_values=[(cf.label, cf.display((c.custom_data or {}).get(cf.key)))
                            for cf in CustomField.objects.filter(is_active=True)],

@@ -29,7 +29,7 @@ def _route(user, kind):
     return None
 
 
-def send_alert(kind, user, ctx, key, task=None):
+def send_alert(kind, user, ctx, key, task=None, params=None):
     """Queue one alert. Returns True if a message was created."""
     from apps.comms.sms import FIRM_LEVEL, sms_value
 
@@ -40,10 +40,10 @@ def send_alert(kind, user, ctx, key, task=None):
         return False
     channel, to, template_id = route
     ctx = {**firm_context(), **ctx, "recipient": user.first_name or user.full_name}
-    params = {}
+    params = dict(params or {})
     if channel == "SMS":
         ctx = {k: (v if k in FIRM_LEVEL else sms_value(v)) for k, v in ctx.items()}
-        params = {"template_id": template_id}
+        params["template_id"] = template_id
     return queue_message(key, kind, channel, to, ctx, staff=user, task=task, params=params)
 
 
@@ -117,6 +117,15 @@ def still_needed(m, now=None):
     from apps.work.models import Stage
 
     if m.kind not in STAFF_KINDS:
+        return ""
+    if m.kind in ("ST_NOTICE", "ST_HEARING"):
+        from apps.notices.models import Notice
+
+        n = Notice.objects.filter(pk=(m.params or {}).get("notice")).first()
+        if n is None or not n.is_open:
+            return "The notice is closed"
+        if m.kind == "ST_NOTICE" and not (n.reply_pending or n.status == Notice.Status.ORDER):
+            return "The reply has been filed"
         return ""
     if m.kind == "ST_DAY":
         sent_day = timezone.localdate(now or timezone.now())

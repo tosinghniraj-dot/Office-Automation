@@ -15,7 +15,7 @@
     {% if sms_ok and cfg.sms_test_mode %}<div class="eyebrow" style="color: var(--rs-amber-dark)">SMS — TEST MODE</div><div class="small">Every staff SMS goes to <b>{{ cfg.sms_test_mobile }}</b>. Email alerts go as usual.</div>
     {% elif sms_ok %}<div class="eyebrow" style="color: var(--rs-green-dark)">Alerts by email and SMS</div><div class="small">SMS between {{ cfg.send_from_hour }}:00 and {{ cfg.send_until_hour }}:00, at most {{ cfg.daily_limit }} a day, for alerts whose DLT template ID is entered.</div>
     {% elif mail_on %}<div class="eyebrow">Alerts by email</div><div class="small">{{ sms_why }} — staff who chose SMS get their alerts by email.</div>
-    {% else %}<div class="eyebrow">No alerts are going out</div><div class="small">Email sending is off (Mail settings) and {{ sms_why|lower }}. Staff still see all their work under My work.</div>{% endif %}
+    {% else %}<div class="eyebrow">No alerts are going out</div><div class="small">Email sending is off (Mail settings); SMS: {{ sms_why }}. Staff still see all their work under My work.</div>{% endif %}
   </div>
 </div>
 

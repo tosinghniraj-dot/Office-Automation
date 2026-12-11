@@ -17,4 +17,5 @@ db.sqlite3-shm
 server.pid
 logs/
 mail_attachments/
+notice_files/
 certs/

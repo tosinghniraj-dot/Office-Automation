@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Notice #{{ n.pk }} – {{ n.client.name }}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'notices:list' %}">Notices &amp; litigation</a> / #{{ n.pk }}</div>
+    <h1>{{ n.get_law_display }} · {{ n.form_no|default:n.get_category_display }}{% if n.period %} · {{ n.period }}{% endif %}</h1>
+    <div class="sub"><a href="{% url 'clients:detail' n.client.pk %}?tab=notices">{{ n.client.name }}</a> · {{ n.client.file_no }}{% if n.gst_registration %} · <span class="mono">{{ n.gst_registration.gstin }}</span>{% endif %}
+      · <span class="rs-chip chip-{{ n.tone }}">{{ n.get_status_display }}</span>{% if n.risk == 'HIGH' %} <span class="rs-chip chip-red">High risk</span>{% endif %}</div>
+  </div>
+  {% if can_handle %}<a class="btn btn-light" href="{% url 'notices:update' n.pk %}"><i class="bi bi-pencil me-1"></i>Edit</a>{% endif %}
+</div>
+
+<div class="rs-card rs-verdict mb-3">
+  <span class="ic ic-{{ n.tone }}"><i class="bi bi-{% if not n.is_open %}check2-circle{% elif days is not None and days < 0 %}exclamation-octagon{% else %}hourglass-split{% endif %}"></i></span>
+  <div>
+    {% if not n.is_open %}<div class="eyebrow">Closed</div><div class="small">{{ n.outcome|linebreaksbr }}</div>
+    {% elif deadline %}<div class="eyebrow">{{ deadline_what }} due {{ deadline|date:"d-m-Y" }} — {% if days < 0 %}{{ days|cut:"-" }} day{{ days|cut:"-"|pluralize }} overdue{% elif days == 0 %}today{% else %}{{ days }} day{{ days|pluralize }} left{% endif %}</div>
+      <div class="small">{% if deadline_what == 'Reply' %}{% if n.extended_to %}Extended from {{ n.reply_due|date:"d-m-Y" }}. {% endif %}Reminders go to {{ n.assigned_to|default:"the person handling it" }} 7, 3, 1 days before and on the day.{% elif deadline_what == 'Appeal' %}Default time limit from the order date — verify against the date the order was served.{% else %}Hearing reminder goes the day before and on the day.{% endif %}</div>
+    {% else %}<div class="eyebrow">No deadline recorded</div><div class="small">{% if n.reply_pending %}Enter the reply due date (Edit) so that reminders go.{% else %}Waiting for the department.{% endif %}</div>{% endif %}
+    {% if n.din_missing %}<div class="small mt-1"><span class="rs-chip chip-amber">No DIN entered</span> An income-tax communication without a DIN is invalid (CBDT Circular 19/2019) — check it under "Authenticate notice / order" on the e-filing portal.</div>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8 d-flex flex-column gap-3">
+    {# ── Next step ── #}
+    {% if n.is_open %}
+    <section class="rs-card rs-card-pad">
+      <h2 class="rs-card-title">Next step</h2>
+      {% if n.reply_pending %}
+        {% if can_handle %}
+        <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 align-items-end mb-3">{% csrf_token %}<input type="hidden" name="action" value="status">
+          <div class="col-md-4"><label class="form-label small" for="st">Move to</label><select id="st" class="form-select" name="to">{% for v, l in staff_statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-5"><label class="form-label small" for="stn">Note (optional)</label><input id="stn" class="form-control" name="note" maxlength="150"></div>
+          <div class="col-md-3 d-grid"><button class="btn btn-light">Update</button></div></form>
+        <details class="mb-3"><summary class="small fw-semibold">Ask the client for documents</summary>
+          <form method="post" action="{% url 'notices:action' n.pk %}" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="ask">
+            <textarea class="form-control" name="documents" rows="4" placeholder="One document per line, e.g.&#10;Purchase register Apr 2023 – Mar 2024&#10;Copies of invoices of top 10 suppliers"></textarea>
+            <button class="btn btn-sm btn-outline-primary mt-2"><i class="bi bi-send me-1"></i>Prepare email / WhatsApp to the client</button>
+            <span class="small text-muted ms-2">Goes through the Outbox (wording: Message templates → Notice: documents asked).</span></form></details>
+        {% endif %}
+        {% if can_record_reply %}
+        <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 align-items-end border-top pt-3">{% csrf_token %}<input type="hidden" name="action" value="reply">
+          <div class="col-md-3"><label class="form-label small" for="{{ reply_form.filed_on.id_for_label }}">Reply filed on</label>{{ reply_form.filed_on }}</div>
+          <div class="col-md-4"><label class="form-label small" for="{{ reply_form.ack.id_for_label }}">Acknowledgement no.</label>{{ reply_form.ack }}</div>
+          <div class="col-md-3"><label class="form-label small" for="{{ reply_form.note.id_for_label }}">Note</label>{{ reply_form.note }}</div>
+          <div class="col-md-2 d-grid"><button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Reply filed</button></div></form>
+        {% elif n.status != 'REVIEW' %}<p class="small text-muted mb-0">When the draft is ready, move it to "With Partner for review"; {{ n.partner|default:"the Partner" }} records the reply once filed.</p>
+        {% else %}<p class="small text-muted mb-0">With {{ n.partner|default:"the Partner" }} for review.</p>{% endif %}
+      {% elif n.status == 'FILED' or n.status == 'HEARING' %}
+        <p class="small mb-2">Reply filed{% if n.replied_on %} on {{ n.replied_on|date:"d-m-Y" }}{% endif %}{% if n.reply_ack %} · ack. <span class="mono">{{ n.reply_ack }}</span>{% endif %}. Add any hearing below; record the order when it comes.</p>
+      {% elif n.status == 'ORDER' %}
+        <p class="small mb-2">Order dated {{ n.order_on|date:"d-m-Y" }}{% if n.order_ref %} ({{ n.order_ref }}){% endif %}{% if n.order_amount is not None %} · demand confirmed ₹ {{ n.order_amount|inr:2 }}{% endif %}: {{ n.outcome }}</p>
+        {% if can_review %}<div class="d-flex flex-wrap gap-2">
+          <form method="post" action="{% url 'notices:action' n.pk %}">{% csrf_token %}<button class="btn btn-primary" name="action" value="followup"><i class="bi bi-arrow-right-circle me-1"></i>Start the appeal / next proceeding</button></form></div>{% endif %}
+      {% endif %}
+      {% if can_review and n.status != 'ORDER' and not n.reply_pending %}
+      <details class="mt-3 border-top pt-3"><summary class="small fw-semibold">Record the order</summary>
+        <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 mt-1">{% csrf_token %}<input type="hidden" name="action" value="order">
+          {% for field in order_form %}<div class="{% if field.name == 'outcome' %}col-12{% else %}col-md-3{% endif %}"><label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+          <div class="col-12"><button class="btn btn-light">Save order</button> <span class="small text-muted">Default appeal time: GST 3 months (s.107 CGST Act); income tax / TDS 30 days — verify for the order.</span></div></form></details>
+      {% endif %}
+      {% if can_review %}
+      <details class="mt-3 border-top pt-3"><summary class="small fw-semibold">Close this notice</summary>
+        <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 mt-1 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="close">
+          <div class="col-md-9"><input class="form-control" name="outcome" maxlength="300" placeholder="Why — e.g. proceedings dropped after reply; demand paid; appeal filed (#..)" aria-label="Reason for closing"></div>
+          <div class="col-md-3 d-grid"><button class="btn btn-outline-secondary">Close</button></div></form></details>
+      {% endif %}
+    </section>
+    {% elif user.is_partner %}
+    <section class="rs-card rs-card-pad">
+      <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="reopen">
+        <div class="col-md-9"><label class="form-label small" for="ro">Re-open — reason</label><input id="ro" class="form-control" name="reason" maxlength="200"></div>
+        <div class="col-md-3 d-grid"><button class="btn btn-light">Re-open</button></div></form>
+    </section>
+    {% endif %}
+
+    {# ── Hearings ── #}
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Hearings</h2></div>
+      {% for h in hearings %}
+      <div class="px-4 py-2 border-top small">
+        <b>{{ h.when }}</b> · {{ h.get_mode_display }}{% if h.venue %} · {{ h.venue }}{% endif %}{% if h.attended_by %} · {{ h.attended_by }}{% endif %}
+        {% if h.outcome %}<div class="text-muted">{{ h.outcome }}</div>
+        {% elif h.on <= today and can_handle or h.on <= today and h.attended_by_id == user.pk %}
+        <form method="post" action="{% url 'notices:action' n.pk %}" class="d-flex gap-2 mt-1">{% csrf_token %}<input type="hidden" name="action" value="outcome"><input type="hidden" name="hearing" value="{{ h.pk }}">
+          <input class="form-control form-control-sm" name="outcome" maxlength="500" placeholder="What happened — adjourned to, documents asked, concluded" aria-label="Hearing outcome"><button class="btn btn-sm btn-light">Save</button></form>{% endif %}
+      </div>
+      {% empty %}<div class="px-4 py-2 border-top small text-muted">No hearing yet.</div>{% endfor %}
+      {% if can_handle and n.is_open %}
+      <form method="post" action="{% url 'notices:action' n.pk %}" class="row g-2 px-4 py-3 border-top">{% csrf_token %}<input type="hidden" name="action" value="hearing">
+        {% for field in hearing_form %}<div class="{% if field.name == 'venue' %}col-12{% elif field.name == 'at_time' %}col-md-2{% elif field.name == 'attended_by' %}col-md-4{% else %}col-md-3{% endif %}"><label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+        <div class="col-12"><button class="btn btn-sm btn-light"><i class="bi bi-plus-lg me-1"></i>Add hearing</button></div></form>
+      {% endif %}
+    </section>
+
+    {# ── Documents ── #}
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">Documents</h2></div>
+      {% for d in documents %}
+      <div class="px-4 py-2 border-top small d-flex align-items-center gap-2"><span class="rs-chip chip-grey">{{ d.get_kind_display }}</span>
+        <a href="{% url 'notices:doc_download' n.pk d.pk %}">{{ d.name }}</a><span class="text-muted">{{ d.size|filesizeformat }} · {{ d.uploaded_at|date:"d-m-Y" }} · {{ d.uploaded_by|default:"" }}</span>
+        {% if can_review %}<form method="post" action="{% url 'notices:doc_delete' n.pk d.pk %}" class="ms-auto">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0" aria-label="Remove {{ d.name }}"><i class="bi bi-trash"></i></button></form>{% endif %}</div>
+      {% empty %}<div class="px-4 py-2 border-top small text-muted">No documents yet — upload the notice copy first.</div>{% endfor %}
+      {% if can_handle or user.pk == n.partner_id %}
+      <form method="post" action="{% url 'notices:doc_upload' n.pk %}" enctype="multipart/form-data" class="row g-2 px-4 py-3 border-top align-items-end">{% csrf_token %}
+        <div class="col-md-3"><label class="form-label small" for="{{ doc_form.kind.id_for_label }}">Document</label>{{ doc_form.kind }}</div>
+        <div class="col-md-6"><label class="form-label small" for="{{ doc_form.file.id_for_label }}">File (PDF, image, Excel, Word, zip — up to 25 MB)</label>{{ doc_form.file }}</div>
+        <div class="col-md-3 d-grid"><button class="btn btn-light"><i class="bi bi-upload me-1"></i>Upload</button></div></form>
+      {% endif %}
+    </section>
+
+    {# ── History ── #}
+    <section class="rs-card overflow-hidden">
+      <div class="px-4 pt-3 pb-2"><h2 class="rs-card-title mb-0">History</h2></div>
+      <form method="post" action="{% url 'notices:action' n.pk %}" class="d-flex gap-2 px-4 pb-2">{% csrf_token %}<input type="hidden" name="action" value="note">
+        <input class="form-control form-control-sm" name="note" maxlength="250" placeholder="Add a note — call with the officer, client's explanation, ..." aria-label="Note"><button class="btn btn-sm btn-light">Add</button></form>
+      {% for e in events %}
+      <div class="px-4 py-2 border-top small d-flex gap-3"><span class="text-muted text-nowrap">{{ e.at|date:"d-m-Y H:i" }}</span><span>{{ e.text }}{% if e.user %} <span class="text-muted">— {{ e.user }}</span>{% endif %}</span></div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Notice</h2>
+      <dl class="row mb-0">
+        <dt class="col-5 text-muted fw-normal">Type</dt><dd class="col-7">{{ n.get_category_display }}</dd>
+        {% if n.section %}<dt class="col-5 text-muted fw-normal">Section / rule</dt><dd class="col-7">{{ n.section }}</dd>{% endif %}
+        {% if n.reference_no %}<dt class="col-5 text-muted fw-normal">Reference</dt><dd class="col-7 mono">{{ n.reference_no }}</dd>{% endif %}
+        {% if n.din %}<dt class="col-5 text-muted fw-normal">DIN</dt><dd class="col-7 mono">{{ n.din }}</dd>{% endif %}
+        <dt class="col-5 text-muted fw-normal">Dated</dt><dd class="col-7">{{ n.issued_on|date:"d-m-Y" }}</dd>
+        <dt class="col-5 text-muted fw-normal">Received</dt><dd class="col-7">{{ n.received_on|date:"d-m-Y" }} · {{ n.get_mode_display }}</dd>
+        <dt class="col-5 text-muted fw-normal">Reply due</dt><dd class="col-7">{{ n.reply_due|date:"d-m-Y"|default:"—" }}{% if n.extended_to %} → <b>{{ n.extended_to|date:"d-m-Y" }}</b>{% endif %}</dd>
+        {% if n.authority %}<dt class="col-5 text-muted fw-normal">Issued by</dt><dd class="col-7">{{ n.authority }}</dd>{% endif %}
+        <dt class="col-5 text-muted fw-normal">Handled by</dt><dd class="col-7">{{ n.assigned_to|default:"—" }}</dd>
+        <dt class="col-5 text-muted fw-normal">Reviewer</dt><dd class="col-7">{{ n.partner|default:"—" }}</dd>
+        <dt class="col-5 text-muted fw-normal">Time spent</dt><dd class="col-7">{{ time_minutes|hm }}</dd>
+        {% if n.follows %}<dt class="col-5 text-muted fw-normal">Arising from</dt><dd class="col-7"><a href="{{ n.follows.get_absolute_url }}">#{{ n.follows.pk }} {{ n.follows.form_no|default:n.follows.get_category_display }}</a></dd>{% endif %}
+        {% for f in follow_ups %}<dt class="col-5 text-muted fw-normal">Follow-up</dt><dd class="col-7"><a href="{{ f.get_absolute_url }}">#{{ f.pk }} {{ f.get_category_display }}</a> · {{ f.get_status_display }}</dd>{% endfor %}
+      </dl>
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Amounts</h2>
+      <table class="table table-sm mb-0 tabular">
+        <tr><td>Tax / amount involved</td><td class="text-end">{% if n.tax_amount is not None %}₹ {{ n.tax_amount|inr:2 }}{% else %}—{% endif %}</td></tr>
+        <tr><td>Interest</td><td class="text-end">{% if n.interest is not None %}₹ {{ n.interest|inr:2 }}{% else %}—{% endif %}</td></tr>
+        <tr><td>Penalty / late fee</td><td class="text-end">{% if n.penalty is not None %}₹ {{ n.penalty|inr:2 }}{% else %}—{% endif %}</td></tr>
+        <tr class="fw-semibold"><td>Total</td><td class="text-end">₹ {{ n.total_amount|inr:2 }}</td></tr>
+        {% if n.order_amount is not None %}<tr><td>Demand confirmed</td><td class="text-end">₹ {{ n.order_amount|inr:2 }}</td></tr>{% endif %}
+      </table>
+    </section>
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Issue</h2>
+      <p class="fw-semibold mb-1">{{ n.title }}</p>
+      {% if n.summary %}<p class="mb-2">{{ n.summary|linebreaksbr }}</p>{% endif %}
+      {% if n.our_view %}<div class="text-muted">Our view:</div><p class="mb-0">{{ n.our_view|linebreaksbr }}</p>{% endif %}
+    </section>
+    {% if can_handle or user.pk == n.partner_id %}
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Log time</h2>
+      <form method="post" action="{% url 'notices:action' n.pk %}" class="d-flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="time">
+        {% for m in "30 60 90 120 180"|make_list_words %}<button class="btn btn-sm btn-light" name="minutes" value="{{ m }}">{{ m|add:0|hm }}</button>{% endfor %}
+        <input class="form-control form-control-sm" name="note" maxlength="150" placeholder="What was done (optional)" aria-label="What was done"></form>
+      <div class="text-muted mt-1">Goes on your timesheet as billable time for {{ n.client.name }}.</div>
+    </section>
+    {% endif %}
+    {% if messages_sent %}
+    <section class="rs-card rs-card-pad small">
+      <h2 class="rs-card-title">Messages to the client</h2>
+      {% for m in messages_sent %}<div class="py-1"><span class="rs-chip chip-grey">{{ m.get_channel_display }}</span> {{ m.created_at|date:"d-m-Y" }} · {{ m.get_status_display }}</div>{% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

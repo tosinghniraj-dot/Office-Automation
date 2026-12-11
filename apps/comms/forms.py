@@ -87,7 +87,7 @@ class StaffAlertSettingsForm(StyledFormMixin, forms.ModelForm):
                   "sms_enabled", "sms_test_mode", "sms_test_mobile", "dlt_entity_id", "sender_id",
                   "gateway_url", "gateway_method", "gateway_params", "gateway_key_header", "success_text",
                   "send_from_hour", "send_until_hour", "daily_limit"]
-        widgets = {"gateway_params": forms.Textarea(attrs={"rows": 6, "class": "mono"})}
+        widgets = {"gateway_params": forms.Textarea(attrs={"rows": 6, "class": "form-control mono"})}
 
 
 class TestSmsForm(StyledFormMixin, forms.Form):

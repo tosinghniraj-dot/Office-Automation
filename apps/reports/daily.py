@@ -47,8 +47,12 @@ def daily_figures(day=None):
             .select_related("client", "service", "assigned_to").order_by("due_date"))
     msgs = OutgoingMessage.objects.filter(created_at__date=day)
     prev = previous_working_day(day)
+    from apps.notices.actions import upcoming
+
+    notices = upcoming(days=7, today=day)
     return {
         "day": day,
+        "notices": notices, "notices_late": sum(1 for n in notices if n.due < day),
         "completed": list(done),
         "completed_late": sum(1 for t in done if t.completed_at and timezone.localtime(t.completed_at).date() > t.due_date),
         "overdue": list(overdue[:50]), "overdue_count": overdue.count(),
@@ -110,6 +114,7 @@ def report_text(f, base_url=""):
         f"Completed today: {len(f['completed'])}" + (f" ({f['completed_late']} after the due date)" if f["completed_late"] else ""),
         f"Overdue and still open: {f['overdue_count']} (of which waiting for client data: {f['overdue_waiting']})",
         f"Due in the next 7 days: {f['week_count']}",
+        f"Notice replies due in 7 days: {len(f['notices'])}" + (f" ({f['notices_late']} overdue)" if f["notices_late"] else ""),
         f"Emails sent today: {f['emails_sent']} · failed (need attention): {f['emails_failed']} · "
         f"WhatsApp / other messages to send by hand: {f['to_send_by_hand']}",
         "",
@@ -121,6 +126,12 @@ def report_text(f, base_url=""):
                          f"[{t.get_stage_display()}, {t.assigned_to or 'not allocated'}]")
         if f["overdue_count"] > 15:
             lines.append(f"  … and {f['overdue_count'] - 15} more")
+        lines.append("")
+    if f["notices"]:
+        lines.append("NOTICES – REPLY DUE")
+        for n in f["notices"][:15]:
+            lines.append(f"  {n.due:%d-%m} {n.client.name} – {n.get_law_display()} {n.form_no or n.get_category_display()} "
+                         f"{n.period} [{n.get_status_display()}, {n.assigned_to or 'not assigned'}]")
         lines.append("")
     lines.append("TIME LOGGED TODAY")
     for r in f["today_time"]:

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load office %}
+{% block title %}Notices &amp; litigation{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <h1>Notices &amp; litigation</h1>
+    <div class="sub">Every notice, reply, hearing, order and appeal of every client, with the deadline that matters next.{% if not user.can_edit_masters %} You see the notices you handle, review or attend.{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-light" href="{% url 'notices:export' %}?{{ query }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+    <a class="btn btn-primary" href="{% url 'notices:create' %}"><i class="bi bi-plus-lg me-1"></i>Record a notice</a>
+  </div>
+</div>
+
+<section class="row g-3 mb-3" aria-label="Key figures">
+  <div class="col-sm-6 col-xl-2"><a class="rs-card rs-kpi text-decoration-none" href="?status=open"><span class="ic ic-blue"><i class="bi bi-folder2-open"></i></span><div><div class="v tabular">{{ kpi.open }}</div><div class="l">Open</div></div></a></div>
+  <div class="col-sm-6 col-xl-2"><a class="rs-card rs-kpi text-decoration-none" href="?due=week"><span class="ic ic-amber"><i class="bi bi-hourglass-split"></i></span><div><div class="v tabular">{{ kpi.week }}</div><div class="l">Reply due in 7 days</div></div></a></div>
+  <div class="col-sm-6 col-xl-2"><a class="rs-card rs-kpi text-decoration-none" href="?due=late"><span class="ic ic-red"><i class="bi bi-exclamation-octagon"></i></span><div><div class="v tabular">{{ kpi.late }}</div><div class="l">Reply overdue</div></div></a></div>
+  <div class="col-sm-6 col-xl-2"><a class="rs-card rs-kpi text-decoration-none" href="?due=hearing"><span class="ic ic-purple"><i class="bi bi-people"></i></span><div><div class="v tabular">{{ kpi.hearings }}</div><div class="l">Hearings in 7 days</div></div></a></div>
+  <div class="col-sm-6 col-xl-2"><a class="rs-card rs-kpi text-decoration-none" href="?due=appeal"><span class="ic ic-amber"><i class="bi bi-hammer"></i></span><div><div class="v tabular">{{ kpi.appeal }}</div><div class="l">Orders – appeal to decide</div></div></a></div>
+  <div class="col-sm-6 col-xl-2"><div class="rs-card rs-kpi"><span class="ic ic-grey"><i class="bi bi-currency-rupee"></i></span><div><div class="v tabular">{{ kpi.amount|inr }}</div><div class="l">Amount involved (open)</div></div></div></div>
+</section>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3"><input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="Client, form, reference, DIN, section, AY" aria-label="Search"></div>
+  <div class="col-md-2"><select class="form-select form-select-sm" name="status" aria-label="Status">
+    <option value="">Open</option><option value="all" {% if f.status == 'all' %}selected{% endif %}>All</option><option value="closed" {% if f.status == 'closed' %}selected{% endif %}>Closed</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select form-select-sm" name="law" aria-label="Law"><option value="">Any law</option>{% for v, l in laws %}<option value="{{ v }}" {% if f.law == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><select class="form-select form-select-sm" name="risk" aria-label="Risk"><option value="">Any risk</option>{% for v, l in risks %}<option value="{{ v }}" {% if f.risk == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  {% if staff %}<div class="col-md-2"><select class="form-select form-select-sm" name="staff" aria-label="Staff"><option value="">Anyone</option>{% for s in staff %}<option value="{{ s.pk }}" {% if f.staff == s.pk|stringformat:"s" %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>{% endif %}
+  {% if f.client %}<input type="hidden" name="client" value="{{ f.client }}">{% endif %}
+  {% if f.due %}<input type="hidden" name="due" value="{{ f.due }}">{% endif %}
+  <div class="col-md-2"><button class="btn btn-sm btn-primary">Search</button> <a class="btn btn-sm btn-light" href="{% url 'notices:list' %}">Clear</a></div>
+</form>
+
+<section class="rs-card overflow-hidden">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th class="ps-4">Next deadline</th><th>Client</th><th>Notice</th><th>Amount</th><th>Status</th><th class="pe-4">Handled by</th></tr></thead>
+    <tbody>{% for n in page %}{% with dl=n.deadline %}
+      <tr>
+        <td class="ps-4 text-nowrap">{% if dl.0 %}<span class="rs-chip chip-{{ n.tone }}">{{ dl.1 }} · {{ dl.0|date:"d-m-Y" }}</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
+        <td><a href="{% url 'clients:detail' n.client.pk %}?tab=notices">{{ n.client.name }}</a><div class="small text-muted mono">{{ n.client.file_no }}</div></td>
+        <td><a class="fw-semibold text-decoration-none" href="{{ n.get_absolute_url }}">{{ n.get_law_display }} · {{ n.form_no|default:n.get_category_display }}</a>{% if n.risk == 'HIGH' %} <span class="rs-chip chip-red">High risk</span>{% endif %}
+          <div class="small text-muted">{{ n.title|truncatechars:90 }}{% if n.period %} · {{ n.period }}{% endif %}</div></td>
+        <td class="small tabular text-nowrap">{% if n.total_amount %}₹ {{ n.total_amount|inr }}{% else %}—{% endif %}</td>
+        <td class="small">{{ n.get_status_display }}</td>
+        <td class="pe-4 small">{{ n.assigned_to|default:"—" }}</td>
+      </tr>
+    {% endwith %}{% empty %}<tr><td colspan="6"><div class="rs-empty">{% include "includes/_empty.html" %}<div class="t">No notices here</div><div><a href="{% url 'notices:create' %}">Record a notice</a> as soon as it is received or seen on the portal.</div></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  {% include "includes/_pagination.html" %}
+</section>
+{% endblock %}

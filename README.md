@@ -11,10 +11,11 @@ The firm's own web application for running the CA office: clients, compliance du
 | **3 – Messages & control** | Automatic email (Gmail first; Outlook ready) with test mode, sending hours, daily limit and retries; editable email / WhatsApp templates; WhatsApp click-to-send; daily and monthly office reports (screen, print, Excel, emailed daily) | Done |
 | 3.5 – WhatsApp Business | Automatic WhatsApp to clients through Meta's WhatsApp Business Platform (Cloud API): client consent record, Meta template text from the office wording, test mode, hours, limit, retries; delivery ticks, client replies and STOP through the webhook (when hosted) | Done |
 | 3.6 – Client mail | Reading clients' emails from the office mailbox (IMAP, read-only), matched to the client and the task, document suggested, attachments kept; one click records them in the In-Out register | Done |
-| **3.7 – Staff alerts** | Alerts to staff about their own work — work ready, review requested, returned for correction, morning work list — by email now and by SMS once DLT registration is done (any Indian SMS provider; DLT text and template ID per alert; test mode, hours, limit) | **This release** |
+| 3.7 – Staff alerts | Alerts to staff about their own work — work ready, review requested, returned for correction, morning work list — by email now and by SMS once DLT registration is done (any Indian SMS provider; DLT text and template ID per alert; test mode, hours, limit) | Done |
 | 4 – Revenue | GST invoices (Rule 46 particulars and numbering), drafts from the billing basis, receipts with TDS, outstanding ageing, client profitability, invoice register for GSTR-1 | Done |
 | 4.5 – Credential vault | Clients' portal logins (income tax, GST, TRACES, MCA, EPFO, ESIC, ...) encrypted; shown to assigned staff for a reason over HTTPS, every view logged; HTTPS for the office network | Done |
 | 5 – Integration | Work history imported from MyTask (any Excel / CSV layout, columns recognised and correctable, undo per batch) on each client's page; invoices and receipts exported to Tally as Sales / Receipt vouchers, bill-wise, with client ledger masters | Done |
+| **6 – Notices & litigation** | Register of every GST / income-tax / TDS / MCA notice: deadline with extension, amounts, risk, handled by and Partner review; reply filed with acknowledgement; hearings; order with appeal time limit and the appeal as a linked follow-up; documents kept on the server; time logged to the client; documents asked from the client; alerts before every deadline; Excel register; daily-report section | **This release** |
 
 ## Office decisions built in
 
@@ -28,6 +29,28 @@ The firm's own web application for running the CA office: clients, compliance du
   WhatsApp Business Policy; DPDP Act, 2023), only with a template **Meta has approved**, and only after a Partner
   switches it on in *WhatsApp settings* (test mode first). Everything else stays **click-to-send**: the Outbox opens
   the message in WhatsApp; staff press Send and mark it sent.
+
+## What Phase 6 adds (notices & litigation)
+
+* **Register** (*Work → Notices & litigation*): every notice with law (GST, income tax, TDS / TCS, MCA, other), type
+  (intimation, scrutiny, SCN, demand, penalty, audit, summons, appeal), form, section, reference no., DIN, period,
+  issuing authority, dates, reply due date and **extension**, tax / interest / penalty and risk. Sorted by the next
+  deadline that matters; figures for open, due in 7 days, overdue, hearings and orders; Excel export.
+* **Who sees it:** Partner / Manager see all; staff see the notices they handle, review or attend. Any staff member can
+  record a new notice (it is theirs to handle, the client's Partner in charge reviews).
+* **Flow:** Received → Waiting for client documents → Reply being drafted → With Partner for review → **Reply filed**
+  (acknowledgement no. and date, recorded by the reviewer) → Hearing → **Order** (date, DIN / no., demand confirmed,
+  outcome) → Closed (with the reason). An order shows the **appeal time limit** (default: GST 3 months under s.107
+  CGST Act; income tax / TDS 30 days — verify for each order) and *Start the appeal* opens a linked follow-up.
+* **Alerts** (staff alerts, email or SMS): reply due 7, 3, 1 days before and on the day (the reviewer too on the
+  day); reply overdue to the reviewer; hearing the day before and on the day; appeal limit 15, 7 and 3 days before.
+  An alert that is no longer needed (reply filed, notice closed) is cancelled.
+* **Documents** — notice, client documents, reply, acknowledgement, order — are stored in `notice_files\` on the
+  server PC (not in the database backup: include that folder in the weekly copy to the cloud / external drive), opened
+  only through the app as a download, each opening logged.
+* **Ask the client for documents** prepares an email / WhatsApp (*Message templates → Notice: documents asked*).
+  **Log time** puts billable time for the client on the timesheet. Income-tax notices without a DIN are flagged
+  (CBDT Circular 19/2019). The client page has a *Notices* tab; the daily report lists replies due in 7 days.
 
 ## What Phase 3.7 adds (staff alerts)
 
@@ -259,12 +282,14 @@ PostgreSQL (install `psycopg[binary]`); keep `DJANGO_SECURE_COOKIES=1`; serve ov
 DJANGO_TESTING=1 python manage.py test tests
 ```
 
-103 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
+171 tests: identifier checks, due-date rules, extensions, import, permissions, audit trail and its hash chain, login
 lock-out and security headers, task creation, the In-Out trigger, reminders and escalation, allocation, leave,
 review / ARN / standard time, time approval lock, the email engine (test mode, hours, limit, retries,
 stale reminders), templates, reports, WhatsApp Business (Meta template text, consent, sending rules, refusals and
 retries, webhook signature, delivery ticks, replies and STOP), client mail (read-only reading from "now", reply and
-address matching, skipped mail, document suggestion, attachments, recording), and that every page opens for the right
+address matching, skipped mail, document suggestion, attachments, recording), staff alerts (routing, SMS through the
+provider, DLT values, test mode, stale alerts), notices (permissions, flow, appeal limits, alerts, documents), and that
+every page opens for the right
 roles.
 
 ## Layout
@@ -280,6 +305,7 @@ apps/comms/        mail and WhatsApp settings, message templates (render.py), em
                    WhatsApp Business engine and webhook (whatsapp.py), WhatsApp replies,
                    client mail reader (mailreader.py)
 apps/reports/      daily and monthly office reports (daily.py)
+apps/notices/      notices & litigation: register, actions.py (who may do what), reminders.py (deadline alerts)
 serve.py           office-PC server (waitress + automation thread)
 windows/           install / start / stop / autostart / firewall scripts
 tests/             automated tests

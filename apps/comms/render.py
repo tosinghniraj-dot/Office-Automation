@@ -28,6 +28,11 @@ PLACEHOLDERS = {
     "review_count": "Morning list: number waiting for your review",
     "open_count": "Morning list: all your open work",
     "day_list": "Morning list: the work, one per line (email)",
+    "notice_title": "Notice: subject in brief",
+    "notice_ref": "Notice: form / reference no. and date",
+    "authority": "Notice: issued by",
+    "deadline": "Notice: what is due (Reply / Appeal)",
+    "hearing_on": "Notice: hearing date, time and place",
     "firm_name": "Firm name",
     "firm_signature": "Regards + firm name + description",
 }
@@ -93,12 +98,39 @@ DEFAULTS.update({
         "", "Dear {recipient}, today: {due_today} due, {overdue_count} overdue, {review_count} for review, "
             "{open_count} open. - {firm_name}"),
 })
-STAFF_KINDS = ("ST_WORK", "ST_REVIEW", "ST_RETURN", "ST_DAY")
+DEFAULTS.update({
+    ("ST_NOTICE", "EMAIL"): (
+        "{deadline} due {days_left}: {client_name} – {notice_title}",
+        "Dear {recipient},\n\n{deadline} in the notice below is due on {due_date} ({days_left}).\n\n"
+        "Client: {client_name} ({file_no})\nNotice: {notice_ref}\nIssue: {notice_title}\nIssued by: {authority}\n"
+        "Period: {period}\nStatus: {stage}\n\n– {firm_name}"),
+    ("ST_NOTICE", "SMS"): (
+        "", "Dear {recipient}, notice {deadline} due {due_date} ({days_left}): {client_name} {notice_ref}. "
+            "- {firm_name}"),
+    ("ST_HEARING", "EMAIL"): (
+        "Hearing {hearing_on}: {client_name}",
+        "Dear {recipient},\n\nHearing: {hearing_on}\n\nClient: {client_name} ({file_no})\nNotice: {notice_ref}\n"
+        "Issue: {notice_title}\nBefore: {authority}\n\nPlease carry the reply, acknowledgement and authorisation."
+        "\n\n– {firm_name}"),
+    ("ST_HEARING", "SMS"): (
+        "", "Dear {recipient}, hearing {hearing_on}: {client_name} {notice_ref}. - {firm_name}"),
+    ("NT_DOCS", "EMAIL"): (
+        "Notice {notice_ref} – documents needed",
+        "Dear {client_name},\n\nWith reference to the notice {notice_ref} issued by {authority} for {period} "
+        "regarding \"{notice_title}\", kindly share the following to enable us to prepare the reply:\n{documents}\n\n"
+        "The reply is due on {due_date}. Kindly send the documents at the earliest.\n\n" + _SIGN),
+    ("NT_DOCS", "WHATSAPP"): (
+        "",
+        "Dear {client_name}, for the notice {notice_ref} ({notice_title}), kindly share:\n{documents}\n"
+        "Reply due on {due_date}. – {firm_name}"),
+})
+STAFF_KINDS = ("ST_WORK", "ST_REVIEW", "ST_RETURN", "ST_DAY", "ST_NOTICE", "ST_HEARING")
 
 KIND_LABELS = {"REMINDER": "Data reminder", "OVERDUE": "Overdue reminder", "ACK": "Acknowledgement of data received",
                "ESCALATION": "Escalation to Partner (internal)", "ST_WORK": "Staff alert: work ready",
                "ST_REVIEW": "Staff alert: review requested", "ST_RETURN": "Staff alert: returned for correction",
-               "ST_DAY": "Staff alert: morning work list"}
+               "ST_DAY": "Staff alert: morning work list", "ST_NOTICE": "Staff alert: notice deadline",
+               "ST_HEARING": "Staff alert: notice hearing", "NT_DOCS": "Notice: documents asked from the client"}
 
 
 def unknown_placeholders(text):

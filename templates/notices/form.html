@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit notice #{{ object.pk }}{% else %}Record a notice{% endif %}{% endblock %}
+{% block content %}
+<div class="rs-page-head">
+  <div>
+    <div class="rs-crumbs"><a href="{% url 'notices:list' %}">Notices &amp; litigation</a> / {% if object %}<a href="{{ object.get_absolute_url }}">#{{ object.pk }}</a> / Edit{% else %}New{% endif %}</div>
+    <h1>{% if object %}Edit notice — {{ object.client.name }}{% else %}Record a notice{% endif %}</h1>
+    <div class="sub">Enter the details as printed on the notice. The reply due date drives the reminders; if the department grants more time, enter it under "Extension granted to".</div>
+  </div>
+</div>
+<form method="post" class="rs-card rs-card-pad" style="max-width: 1100px" novalidate>
+  {% csrf_token %}
+  {% include "includes/_form.html" %}
+  <div class="d-flex gap-2 border-top pt-3 mt-4">
+    <button class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+    <a class="btn btn-light" href="{% if object %}{{ object.get_absolute_url }}{% else %}{% url 'notices:list' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
