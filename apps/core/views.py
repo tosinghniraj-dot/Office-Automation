@@ -267,11 +267,18 @@ def health(request):
     return JsonResponse({"success": True})
 
 
+def _error_template(request):
+    """base.html builds links for the signed-in user (e.g. their profile), which cannot be reversed for an
+    anonymous visitor; open paths (certificate, WhatsApp webhook) get a standalone page instead."""
+    user = getattr(request, "user", None)
+    return "core/error.html" if user is not None and user.is_authenticated else "core/error_public.html"
+
+
 def error_403(request, exception=None):
-    return render(request, "core/error.html", {"code": 403, "title": "Not allowed",
+    return render(request, _error_template(request), {"code": 403, "title": "Not allowed",
                                                "text": str(exception) if exception else "Your role does not allow this page."}, status=403)
 
 
 def error_404(request, exception=None):
-    return render(request, "core/error.html", {"code": 404, "title": "Page not found",
+    return render(request, _error_template(request), {"code": 404, "title": "Page not found",
                                                "text": "The record may have been deleted, or the link is wrong."}, status=404)

@@ -1,0 +1,22 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}Error page for visitors who are not signed in (open paths such as the CA certificate or the WhatsApp
+webhook). It must not extend base.html: the app shell links to the signed-in user's own pages and would fail.{% endcomment %}
+<html lang="en-IN" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }} — {{ brand.name }}</title>
+  <script src="{% static 'theme-init.js' %}"></script>
+  <link href="{% static 'vendor/fonts/fonts.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'theme.css' %}" rel="stylesheet">
+</head>
+<body>
+<main class="container text-center" style="padding-top: 80px; max-width: 560px">
+  <div class="text-muted small">{{ code }}</div>
+  <h1 class="h3 fw-bold mt-1">{{ title }}</h1>
+  <p class="text-muted">{{ text }}</p>
+  <a class="btn btn-primary mt-2" href="{% url 'login' %}">Sign in</a>
+</main>
+</body>
+</html>

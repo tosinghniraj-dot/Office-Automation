@@ -171,3 +171,37 @@ class LoginSecurityTests(TestCase):
         r = self.client.get(reverse("login"))
         self.assertIn("script-src 'self'", r["Content-Security-Policy"])
         self.assertNotIn("<script>", r.content.decode())
+
+
+class ErrorPageTests(TestCase):
+    """The 404/403 pages must render for a signed-out visitor on an open path (base.html links to the signed-in
+    user's profile, which cannot be reversed for AnonymousUser and used to turn the 404 into a 500)."""
+
+    def _get(self, exc):
+        from unittest import mock
+
+        from django.test import Client as HttpClient
+
+        with mock.patch("apps.core.views._ca_path", side_effect=exc):
+            return HttpClient(raise_request_exception=False).get(reverse("office_certificate"))
+
+    def test_signed_out_404_on_open_path(self):
+        from django.http import Http404
+
+        r = self._get(Http404("nope"))
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "Page not found", status_code=404)
+        self.assertContains(r, reverse("login"), status_code=404)
+
+    def test_signed_out_403_on_open_path(self):
+        from django.core.exceptions import PermissionDenied
+
+        r = self._get(PermissionDenied("Not for you."))
+        self.assertEqual(r.status_code, 403)
+        self.assertContains(r, "Not for you.", status_code=403)
+
+    def test_signed_in_404_keeps_app_shell(self):
+        self.client.force_login(h.user("partner", role="PARTNER"))
+        r = self.client.get("/no-such-page/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, reverse("accounts:password_change"), status_code=404)
